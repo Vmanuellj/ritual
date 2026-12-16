@@ -278,12 +278,28 @@
     .onb-opt{text-align:left;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);color:var(--ink);cursor:pointer;display:flex;flex-direction:column;gap:4px;font:inherit;}
     .onb-opt.on{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink);}
     @media(max-width:480px){.onb-opts{grid-template-columns:1fr;}}
-    @media(max-width:900px){
+    .img-slot{width:64px;height:64px;border-radius:12px;border:1px dashed var(--line);background:var(--surface-2);display:flex;align-items:center;justify-content:center;color:var(--ink-3);overflow:hidden;flex-shrink:0;}
+    .img-slot img{width:100%;height:100%;object-fit:cover;}
+    .prod-thumb{width:34px;height:34px;border-radius:8px;object-fit:cover;flex-shrink:0;}
+    .prod-btn.has-img{padding:0 0 10px;overflow:visible;}
+    .prod-btn.has-img>span{padding:0 10px;}
+    .prod-img{width:100%;aspect-ratio:16/11;object-fit:cover;border-radius:9px 9px 0 0;display:block;}
+    .cart-lines{display:flex;flex-direction:column;}
+    .cart-more-btn{display:none;}
+    @media(max-width:1100px) and (min-width:641px){ .pos{grid-template-columns:minmax(0,1fr) 250px;gap:12px;} .prod-grid{grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:6px;} .prod-btn{padding:10px;min-height:72px;} }
+    @media(max-width:640px){
       .pos{grid-template-columns:1fr;}
-      .pos-cart{display:none;}
-      .pos-cart.show{display:flex;position:fixed;left:0;right:0;bottom:0;top:auto;max-height:86vh;z-index:60;border-radius:16px 16px 0 0;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px));}
-      .pos-bar{display:flex!important;justify-content:center;position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:35;min-height:48px;font-size:15px;}
-      .pos-page{padding-bottom:90px;}
+      .prod-grid{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));}
+      .pos-page{padding-bottom:140px;}
+      .pos-page.cart-on{padding-bottom:52vh;}
+      .pos-cart{position:fixed;left:0;right:0;bottom:0;top:auto;z-index:35;max-height:none;overflow:visible;border-radius:16px 16px 0 0;border-bottom:0;
+        padding:12px 14px calc(12px + env(safe-area-inset-bottom,0px));gap:8px;box-shadow:0 -10px 30px rgba(0,0,0,.35);}
+      .pos-cart .cart-empty{padding:4px 0!important;}
+      .pos-cart .cart-lines{max-height:24vh;overflow:auto;}
+      .pos-cart .list-row{padding:5px 0!important;}
+      .cart-more-btn{display:flex;justify-content:center;min-height:30px;font-size:12px;}
+      .cart-extra{display:none;}
+      .cart-extra.show{display:grid;}
     }
   </style>
 </head>
@@ -367,7 +383,57 @@ const esc = v => String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>
 const fmtLong = d => new Date(d+'T12:00:00').toLocaleDateString('es-MX',{day:'numeric',month:'long',year:'numeric'});
 // PDF generado en el navegador con jsPDF (se carga la primera vez que abres un documento).
 let JsPDF = null;
-const loadPdf = () => JsPDF ? Promise.resolve(JsPDF) : import('https://esm.sh/jspdf@2.5.2').then(m=>(JsPDF=m.jsPDF));
+const loadPdfLib = () => JsPDF ? Promise.resolve(JsPDF) : import('https://esm.sh/jspdf@2.5.2').then(m=>(JsPDF=m.jsPDF));
+// Logo del negocio para los PDF: se convierte una vez a dataURL (jsPDF no lee URLs).
+const LOGO = {url:'',data:'',w:1,h:1};
+const prepLogo = async () => {
+  const url=APP.logo||''; if(url===LOGO.url) return; LOGO.url=url; LOGO.data='';
+  if(!url) return;
+  try{
+    const b=url.startsWith('data:')?null:await (await fetch(url)).blob();
+    const data=b?await new Promise(r=>{ const fr=new FileReader(); fr.onload=()=>r(fr.result); fr.readAsDataURL(b); }):url;
+    const im=await new Promise((r,j)=>{ const i=new Image(); i.onload=()=>r(i); i.onerror=j; i.src=data; });
+    if(LOGO.url===url){ LOGO.data=data; LOGO.w=im.width||1; LOGO.h=im.height||1; }
+  }catch(e){}
+};
+const loadPdf = () => Promise.all([loadPdfLib(),prepLogo()]).then(([J])=>J);
+const logoFmt = () => /^data:image\/png/.test(LOGO.data)?'PNG':'JPEG';
+// Imágenes (logo y fotos de productos): se reducen en el dispositivo y se suben a Supabase Storage.
+const IMG_BUCKET = 'ritual-media';
+const shrinkImg = (file,max,type) => new Promise((res,rej)=>{
+  const u=URL.createObjectURL(file), im=new Image();
+  im.onload=()=>{ const r=Math.min(1,max/Math.max(im.width,im.height)), c=document.createElement('canvas');
+    c.width=Math.max(1,Math.round(im.width*r)); c.height=Math.max(1,Math.round(im.height*r));
+    const x=c.getContext('2d'); if(type==='image/jpeg'){ x.fillStyle='#fff'; x.fillRect(0,0,c.width,c.height); }
+    x.drawImage(im,0,0,c.width,c.height); URL.revokeObjectURL(u);
+    c.toBlob(b=>b?res(b):rej(new Error('No se pudo procesar la imagen.')),type,0.82); };
+  im.onerror=()=>{ URL.revokeObjectURL(u); rej(new Error('Ese archivo no es una imagen que se pueda leer.')); };
+  im.src=u; });
+const uploadImg = async (file,{folder,max,type}) => {
+  const local=!sb||!COM.uid;
+  const b=await shrinkImg(file,local?Math.min(max,320):max,type);
+  if(local) return await new Promise(r=>{ const fr=new FileReader(); fr.onload=()=>r(fr.result); fr.readAsDataURL(b); });
+  const path=`${COM.uid}/${folder}/${uid()}.${b.type==='image/png'?'png':'jpg'}`;
+  const {error}=await sb.storage.from(IMG_BUCKET).upload(path,b,{contentType:b.type,cacheControl:'31536000'});
+  if(error) throw new Error(/bucket|not found|row-level|policy/i.test(error.message||'')?'Falta activar las imágenes: corre supabase/imagenes.sql en Supabase.':'No se pudo subir: '+error.message);
+  return sb.storage.from(IMG_BUCKET).getPublicUrl(path).data.publicUrl;
+};
+const ImgPick = ({value,onChange,label,folder,max=640,type='image/jpeg',hint}) => {
+  const [busy,setBusy]=useState(false), [err,setErr]=useState(''), ref=useRef(null);
+  const pick=async e=>{ const f=e.target.files&&e.target.files[0]; e.target.value=''; if(!f) return;
+    setBusy(true); setErr(''); try{ onChange(await uploadImg(f,{folder,max,type})); }catch(x){ setErr(x.message||'No se pudo subir la imagen.'); } setBusy(false); };
+  return html`<div class="rowx" style="gap:12px;align-items:center">
+    <div class="img-slot">${value?html`<img src=${value} alt=""/>`:html`<${Ic} n="image" s=${20}/>`}</div>
+    <div class="col" style="gap:6px;min-width:0">
+      <div class="rowx" style="gap:6px;flex-wrap:wrap">
+        <button type="button" class="btn-g" disabled=${busy} onClick=${()=>ref.current&&ref.current.click()}>${busy?'Subiendo…':value?'Cambiar':'Subir '+label}</button>
+        ${value&&!busy&&html`<button type="button" class="btn-g" onClick=${()=>onChange('')}>Quitar</button>`}
+      </div>
+      ${err?html`<p class="tiny" style="color:var(--bad)">${err}</p>`:hint&&html`<p class="tiny">${hint}</p>`}
+    </div>
+    <input ref=${ref} type="file" accept="image/*" style="display:none" onChange=${pick}/>
+  </div>`;
+};
 const pdfTxt = v => String(v??'').replace(/[—–]/g,'-').replace(/−/g,'-').replace(/[^\x00-\xFF]/g,'');
 const buildPdf = (d,{biz,profile,clientName:cn,phone,paid}) => {
   const doc = new JsPDF({unit:'pt',format:'letter'});
@@ -377,9 +443,11 @@ const buildPdf = (d,{biz,profile,clientName:cn,phone,paid}) => {
   const T=(t,x,y,o={})=>doc.text(pdfTxt(t),x,y,o);
   const font=(size,style='normal',c=ink)=>{ doc.setFont('helvetica',style); doc.setFontSize(size); doc.setTextColor(...c); };
   // Encabezado
-  font(17,'bold'); T(biz||'Mi negocio',M,62);
+  let LX=M;
+  if(LOGO.data){ const lh=44, lw=Math.min(120,lh*LOGO.w/LOGO.h); try{ doc.addImage(LOGO.data,logoFmt(),M,40,lw,lh); LX=M+lw+12; }catch(e){} }
+  font(17,'bold'); T(biz||'Mi negocio',LX,62);
   const contact=[pr.phone&&('WhatsApp '+pr.phone),pr.instagram&&('@'+pr.instagram.replace(/^@/,'')),pr.email,pr.address].filter(Boolean).join('  ·  ');
-  if(contact){ font(9,'normal',gray); doc.text(doc.splitTextToSize(pdfTxt(contact),300),M,78); }
+  if(contact){ font(9,'normal',gray); doc.text(doc.splitTextToSize(pdfTxt(contact),300-(LX-M)),LX,78); }
   font(9,'bold',gray); T(k.title,R,52,{align:'right'});
   font(20,'bold'); T(folioOf(d),R,74,{align:'right'});
   font(9,'normal',gray); T(fmtLong(d.date),R,90,{align:'right'});
@@ -531,6 +599,7 @@ const addDays = (d,n) => { const x=new Date(d); x.setDate(x.getDate()+n); return
 
 // ── ICONS ─────────────────────────────────────────────────────────────────
 const ICON = {
+  image:'<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/>',
   home: '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
   finance:'<line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/>',
   cal:  '<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
@@ -2035,6 +2104,10 @@ const Settings = ({open,onClose,biz,setBiz,icon,setIcon,profile,setProfile,sessi
           <div class="seg">${[['servicios','Servicios'],['comercio','Comercio']].map(([k,l])=>html`<button class=${pf.bizType===k?'on':''} onClick=${()=>setP('bizType',k)}>${l}</button>`)}</div>
           <p class="tiny" style="margin-top:6px">${pf.bizType==='comercio'?'Ventas, punto de venta, productos y caja.':'Citas, clientes, anticipos y cotizaciones.'} Cambiarlo solo cambia los apartados del menú; no se borra nada.</p></div>
         <div><label class="lbl">Nombre del negocio</label><input value=${name} onInput=${e=>setName(e.target.value)} placeholder="¿Cómo se llama tu negocio?"/></div>
+        <div><label class="lbl">Logo del negocio</label>
+          <${ImgPick} value=${pf.logo||''} label="logo" folder="logo" max=${512} type="image/png"
+            hint="Sale en el menú, en tus cotizaciones, notas y tickets. Mejor cuadrado o con fondo blanco."
+            onChange=${url=>{ setProfile({...(profile||{}),logo:url}); setPf(p=>({...p,logo:url})); }}/></div>
         <div class="grid2">
           <div><label class="lbl">WhatsApp del negocio</label><input type="tel" inputmode="tel" value=${pf.phone} onInput=${e=>setP('phone',e.target.value)} placeholder="10 dígitos"/></div>
           <div><label class="lbl">Instagram</label><input value=${pf.instagram} onInput=${e=>setP('instagram',e.target.value)} placeholder="@tunegocio"/></div>
@@ -2255,8 +2328,10 @@ const salesApi = {
 const buildTicket = (s,{biz,profile,branchName:bn}) => {
   const P=profile||{}, items=s.items||[], t=pdfTxt;
   const h = 86 + items.length*10 + (s.discount?6:0) + Object.keys(s.split||{}).length*5 + (s.change?6:0) + (s.client?6:0) + (s.note?10:0);
-  const doc=new JsPDF({unit:'mm',format:[80,Math.max(110,h)]});
+  const lg=LOGO.data?Math.min(18,18*LOGO.h/LOGO.w)+4:0;
+  const doc=new JsPDF({unit:'mm',format:[80,Math.max(110,h+lg)]});
   const W=80, L=6, R=W-6; let y=10;
+  if(lg){ const lh=lg-4, lw=Math.min(40,lh*LOGO.w/LOGO.h); try{ doc.addImage(LOGO.data,logoFmt(),(W-lw)/2,6,lw,lh); y=6+lh+6; }catch(e){} }
   doc.setFont('helvetica','bold'); doc.setFontSize(12); doc.text(t(biz||'Mi negocio'),W/2,y,{align:'center'}); y+=5;
   doc.setFont('helvetica','normal'); doc.setFontSize(8);
   [bn,P.address,P.phone?'Tel. '+P.phone:'',P.instagram].filter(Boolean).forEach(l=>{ doc.text(t(l),W/2,y,{align:'center'}); y+=4; });
@@ -2463,6 +2538,7 @@ const PagePos = ({db,com,setTab,biz,profile}) => {
   const [cart,setCart] = useState(()=>load('ritual-cart',[]));
   useEffect(()=>{ save('ritual-cart',cart); },[cart]);
   const [disc,setDisc] = useState(''), [client,setClient] = useState('');
+  const [more,setMore] = useState(false);
   const [sheet,setSheet] = useState(false), [pay,setPay] = useState(null), [done,setDone] = useState(null), [free,setFree] = useState(null);
   const stockOf = p => Number(com.stock[stockKey(com.branch,p.id)])||0;
   const inCart = id => cart.filter(x=>x.pid===id).reduce((a,x)=>a+x.qty,0);
@@ -2487,7 +2563,7 @@ const PagePos = ({db,com,setTab,biz,profile}) => {
   const bills=[20,50,100,200,500,1000].filter(b=>b>total).slice(0,4);
   const bn=branchName(com,com.branch);
   return html`
-    <div class="page fade-up pos-page">
+    <div class=${'page fade-up pos-page'+(cart.length?' cart-on':'')}>
       <div class="page-header">
         <div class="col"><h2 class="h1">Vender</h2>
           <p class="muted">${bn?bn+' · ':''}${com.openShift?`Caja abierta desde las ${hhmm(com.openShift.openedAt)}`:'Caja cerrada'}</p></div>
@@ -2511,24 +2587,24 @@ const PagePos = ({db,com,setTab,biz,profile}) => {
               <button class="btn-p" onClick=${()=>setTab('products')}><${Ic} n="plus" s=${14} c="var(--on-acc)"/>Agregar productos</button></div>`
             : list.length===0 ? html`<p class="muted" style="padding:20px 0;text-align:center">Sin resultados para "${q}".</p>`
             : html`<div class="prod-grid">${list.map(p=>{ const n=inCart(p.id), st=stockOf(p); return html`
-              <button class="prod-btn" onClick=${()=>add(p)}>
+              <button class=${'prod-btn'+(p.img?' has-img':'')} onClick=${()=>add(p)}>
                 ${n>0&&html`<span class="qty-badge num">${fmtQty(n)}</span>`}
+                ${p.img&&html`<img src=${p.img} alt="" class="prod-img" loading="lazy"/>`}
                 <span class="ellip2" style="font-weight:600;font-size:13px;line-height:1.3">${p.name}</span>
                 <span class="rowx" style="justify-content:space-between;width:100%;gap:6px"><b class="num">${fmtMoney(p.price)}</b>
                   ${p.track&&html`<span class="tiny num" style=${{color:st<=0?'var(--bad)':st<=(Number(p.min)||0)?'var(--warn)':'var(--ink-3)'}}>${fmtQty(st)} disp.</span>`}</span>
               </button>`; })}</div>`}
         </div>
 
-        <div class=${'pos-cart card'+(sheet?' show':'')}>
+        <div class=${'pos-cart card'+(cart.length?' has-items':'')}>
           <div class="rowx" style="justify-content:space-between">
-            <p class="h3">Venta actual</p>
+            <p class="h3">Venta actual${nItems>0?html` <span class="muted num" style="font-weight:500">· ${fmtQty(nItems)}</span>`:''}</p>
             <div class="rowx" style="gap:4px">
               ${cart.length>0&&html`<button class="btn-g" style="min-height:28px;font-size:12px" onClick=${()=>{ const old=cart; ask('¿Vaciar la venta actual?',()=>setCart([]),'Se quitan todos los productos de esta venta.',{btn:'Sí, vaciar',done:'Venta vaciada.',undo:()=>setCart(old)}); }}>Vaciar</button>`}
-              ${sheet&&html`<button class="icon-btn" aria-label="Cerrar" onClick=${()=>setSheet(false)}><${Ic} n="x" s=${16}/></button>`}
             </div>
           </div>
-          ${cart.length===0&&html`<p class="muted" style="padding:16px 0;text-align:center">Toca un producto para agregarlo.</p>`}
-          <div style="display:flex;flex-direction:column">${cart.map(x=>html`
+          ${cart.length===0&&html`<p class="muted cart-empty" style="padding:16px 0;text-align:center">Toca un producto para agregarlo.</p>`}
+          <div class="cart-lines">${cart.map(x=>html`
             <div class="list-row" style="padding:8px 0">
               <div style="flex:1;min-width:0"><p class="ellip" style="font-size:13px;font-weight:500">${x.name}</p><p class="tiny num">${fmtMoney(x.price)}</p></div>
               <div class="stepper">
@@ -2539,7 +2615,8 @@ const PagePos = ({db,com,setTab,biz,profile}) => {
               <b class="num" style="min-width:64px;text-align:right;font-size:13px">${fmtMoney(x.qty*x.price)}</b>
             </div>`)}</div>
           ${cart.length>0&&html`
-            <div class="grid2">
+            <button class="btn-g cart-more-btn" onClick=${()=>setMore(!more)}>${more?'Ocultar descuento y cliente':'Descuento o cliente'}</button>
+            <div class=${'grid2 cart-extra'+(more?' show':'')}>
               <div><label class="lbl">Descuento ($)</label><input type="number" inputmode="decimal" min="0" value=${disc} onInput=${e=>setDisc(e.target.value)} placeholder="0"/></div>
               <div><label class="lbl">Cliente (opcional)</label><input value=${client} onInput=${e=>setClient(e.target.value)} list="pos-clients" placeholder="Nombre"/>
                 <datalist id="pos-clients">${(db.clients||[]).map(c=>html`<option value=${c.name}/>`)}</datalist></div>
@@ -2553,8 +2630,7 @@ const PagePos = ({db,com,setTab,biz,profile}) => {
             onClick=${()=>{ setSheet(false); setPay({method:'efectivo',recv:'',split:{efectivo:'',tarjeta:'',transferencia:''}}); }}>Cobrar ${fmtMoney(total)}</button>
         </div>
       </div>
-      ${sheet&&html`<div class="sheet-bg" onClick=${()=>setSheet(false)}/>`}
-      <button class="pos-bar btn-p" disabled=${!cart.length} onClick=${()=>setSheet(true)}>${cart.length?`${fmtQty(nItems)} artículo${nItems===1?'':'s'} · Ver y cobrar ${fmtMoney(total)}`:'Toca un producto para empezar'}</button>
+
 
       <${Modal} open=${!!pay} onClose=${()=>setPay(null)} title="Cobrar">
         ${pay&&html`<div class="stack" style="gap:14px">
@@ -2620,7 +2696,7 @@ const PageProducts = ({db,put,com}) => {
   const dup = f && f.code.trim() && prods.some(p=>p.id!==f.id&&(p.code||'').toLowerCase()===f.code.trim().toLowerCase());
   const saveF = () => {
     if(!f.name.trim()||f.price===''||!(Number(f.price)>=0)||dup) return;
-    const it={id:f.id||uid(),name:f.name.trim(),price:Number(f.price)||0,cost:Number(f.cost)||0,cat:f.cat.trim(),code:f.code.trim(),track:!!f.track,min:Number(f.min)||0,active:f.active!==false};
+    const it={id:f.id||uid(),img:f.img||'',name:f.name.trim(),price:Number(f.price)||0,cost:Number(f.cost)||0,cat:f.cat.trim(),code:f.code.trim(),track:!!f.track,min:Number(f.min)||0,active:f.active!==false};
     put('products',f.id?prods.map(p=>p.id===it.id?it:p):[...prods,it]);
     if(it.track&&f.qty!==''){ const cur=stockOf(it), want=Number(f.qty)||0; if(want!==cur) com.stockAdd(it.id,Math.round((want-cur)*1000)/1000); }
     setF(null);
@@ -2648,7 +2724,7 @@ const PageProducts = ({db,put,com}) => {
       ${list.length===0 ? html`<${Empty} emo="🏷️" title=${prods.length?'Sin resultados':'Sin productos'} text=${prods.length?'Prueba con otra búsqueda.':'Agrega lo que vendes: nombre y precio. Si quieres, también costo y existencias.'}/>`
         : html`<div class="card" style="padding:4px 16px">${list.map(p=>{ const mg=p.cost&&p.price?Math.round((p.price-p.cost)/p.price*100):null; return html`
           <div class="list-row" style=${{cursor:'pointer',opacity:p.active===false?0.5:1}} onClick=${()=>edit(p)}>
-            <div class="chip" style="background:var(--surface-2)"><${Ic} n="box" s=${15}/></div>
+            ${p.img?html`<img src=${p.img} alt="" class="prod-thumb"/>`:html`<div class="chip" style="background:var(--surface-2)"><${Ic} n="box" s=${15}/></div>`}
             <div style="flex:1;min-width:0">
               <p class="ellip" style="font-size:13px;font-weight:600">${p.name}</p>
               <p class="tiny ellip">${[p.cat,p.code,mg!==null?`Costo ${fmtMoney(p.cost)} · margen ${mg}%`:''].filter(Boolean).join(' · ')||'Sin categoría'}${p.active===false?' · Oculto':''}</p>
@@ -2660,6 +2736,8 @@ const PageProducts = ({db,put,com}) => {
 
       <${Modal} open=${!!f} onClose=${()=>setF(null)} title=${f&&f.id?'Editar producto':'Nuevo producto'}>
         ${f&&html`<div class="stack" style="gap:12px">
+          <div><label class="lbl">Foto (opcional)</label>
+            <${ImgPick} value=${f.img||''} label="foto" folder="productos" max=${640} hint="Se ve en el punto de venta." onChange=${url=>setF(x=>({...x,img:url}))}/></div>
           <div><label class="lbl">Nombre</label><input value=${f.name} onInput=${e=>setF({...f,name:e.target.value})} placeholder="Ej. Concha de vainilla" autoFocus/></div>
           <div class="grid2">
             <div><label class="lbl">Precio de venta</label><input type="number" inputmode="decimal" min="0" step="0.01" value=${f.price} onInput=${e=>setF({...f,price:e.target.value})} placeholder="0"/></div>
@@ -2853,6 +2931,7 @@ const App = () => {
   const [collab,setCollab] = useState([]);
   const [calTok,setCalTok] = useState('');
   const lastPush = useRef({});
+  APP.logo = (profile&&profile.logo)||'';
   APP.plan = plan; APP.biz = (profile&&profile.bizType)==='comercio' ? 'comercio' : 'servicios';
   APP.members = APP.biz!=='comercio' && (PLANS[plan]||PLANS.profesional).feat.includes('team') && profile && profile.teamMode ? members : [];
   // ── Comercio: ventas, existencias y sucursales ──
@@ -3157,7 +3236,7 @@ const App = () => {
     <div style="min-height:100vh">
       <nav class=${"sidebar"+(menu?" open":"")}>
         <div style="display:flex;align-items:center;gap:10px;padding:6px 10px 4px">
-          <img src="icon.svg" width="24" height="24" alt="" style="border-radius:6px"/>
+          <img src=${(profile&&profile.logo)||"icon.svg"} width="28" height="28" alt="" style="border-radius:7px;object-fit:cover;background:#fff;flex-shrink:0"/>
           <div style="min-width:0">
             <p class="logo-word ellip">${biz||'ritual.'}</p>
             ${biz&&html`<p class="tiny" style="font-size:11px;line-height:1.2">ritual.</p>`}
