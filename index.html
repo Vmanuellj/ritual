@@ -259,6 +259,32 @@
       .cal-chip{font-size:0;padding:0;width:6px;height:6px;border-radius:50%;border:0;background:var(--pink-deep);}
       .cal-more{display:none;}
     }
+
+    /* ── Comercio: punto de venta ── */
+    .pos{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start;}
+    .pos-cart{position:sticky;top:16px;display:flex;flex-direction:column;gap:10px;max-height:calc(100vh - 40px);overflow:auto;}
+    .prod-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:8px;}
+    .prod-btn{position:relative;text-align:left;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);cursor:pointer;display:flex;flex-direction:column;justify-content:space-between;gap:8px;min-height:84px;font:inherit;transition:border-color .15s,transform .08s;}
+    .prod-btn:hover{border-color:var(--ink-3);}
+    .prod-btn:active{transform:scale(.97);}
+    .qty-badge{position:absolute;top:-7px;right:-7px;min-width:20px;height:20px;border-radius:10px;background:var(--ink);color:var(--bg);font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 5px;}
+    .ellip2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+    .stepper{display:flex;align-items:center;gap:2px;border:1px solid var(--line);border-radius:8px;flex-shrink:0;}
+    .stepper button{width:28px;height:28px;border:0;background:none;color:var(--ink);cursor:pointer;display:flex;align-items:center;justify-content:center;}
+    .stepper span{min-width:26px;text-align:center;font-weight:600;font-size:13px;}
+    .pos-bar{display:none!important;}
+    .sheet-bg{position:fixed;inset:0;z-index:55;background:var(--scrim);}
+    .onb-opts{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+    .onb-opt{text-align:left;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);color:var(--ink);cursor:pointer;display:flex;flex-direction:column;gap:4px;font:inherit;}
+    .onb-opt.on{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink);}
+    @media(max-width:480px){.onb-opts{grid-template-columns:1fr;}}
+    @media(max-width:900px){
+      .pos{grid-template-columns:1fr;}
+      .pos-cart{display:none;}
+      .pos-cart.show{display:flex;position:fixed;left:0;right:0;bottom:0;top:auto;max-height:86vh;z-index:60;border-radius:16px 16px 0 0;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px));}
+      .pos-bar{display:flex!important;justify-content:center;position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:35;min-height:48px;font-size:15px;}
+      .pos-page{padding-bottom:90px;}
+    }
   </style>
 </head>
 <body>
@@ -278,7 +304,7 @@ let sb = null;
 if(SUPA_KEY){
   try{ sb = (await import('https://esm.sh/@supabase/supabase-js@2')).createClient(SUPA_URL,SUPA_KEY); }catch{}
 }
-const KEYS = ['txns','appts','projects','goals','clients','docs','services','recurring'];
+const KEYS = ['txns','appts','projects','goals','clients','docs','services','recurring','products','shifts'];
 
 // ── UTILS ──────────────────────────────────────────────────────────────────
 const pad = n => String(n).padStart(2,'0');
@@ -296,7 +322,7 @@ const upsert = (list,item) => item.id ? list.map(x=>x.id===item.id?item:x) : [..
 
 const FCATS = {
   income:['Ventas','Servicios','Anticipo','Abono','Comisiones','Inversión','Otro ingreso'],
-  expense:['Insumos','Renta','Nómina','Marketing','Servicios','Software','Transporte','Impuestos','Equipo','Otro gasto'],
+  expense:['Insumos','Mercancía','Renta','Nómina','Marketing','Servicios','Software','Transporte','Impuestos','Equipo','Otro gasto'],
 };
 const C_INC = 'var(--c-inc)', C_EXP = 'var(--c-exp)';
 const P_STATUS = {propuesta:{l:'Por iniciar',b:'b-warn'},curso:{l:'Activo',b:'b-pink'},pausa:{l:'En pausa',b:'b-mute'},listo:{l:'Terminado',b:'b-good'}};
@@ -420,8 +446,20 @@ const PLAN_TXT = {
   mediano:'Todo lo de Sencillo + cotizaciones y notas, catálogo de servicios, proyectos y gastos con foto.',
   profesional:'Todo lo de Mediano + colaboradores con su agenda de trabajos.',
 };
-const APP = {plan:'profesional', members:[]};
-const planOf = () => PLANS[APP.plan]||PLANS.profesional;
+// Comercio: mismas tres opciones, otros apartados.
+const PLANS_COM = {
+  sencillo:   {l:'Sencillo',   tabs:['home','sales','finance'], feat:[]},
+  mediano:    {l:'Mediano',    tabs:['home','pos','sales','products','cash','finance','clients','docs'], feat:['scan']},
+  profesional:{l:'Profesional',tabs:['home','pos','sales','products','cash','finance','clients','docs'], feat:['scan','branches']},
+};
+const PLAN_TXT_COM = {
+  sencillo:'Registro de tus ventas del día, finanzas y meta del mes.',
+  mediano:'Todo lo de Sencillo + punto de venta, productos con existencias, corte de caja, clientes, cotizaciones y gastos con foto.',
+  profesional:'Todo lo de Mediano + varias sucursales (puntos de venta) con un dashboard general.',
+};
+const APP = {plan:'profesional', members:[], biz:'servicios'};
+const planSet = () => APP.biz==='comercio' ? PLANS_COM : PLANS;
+const planOf = () => planSet()[APP.plan]||planSet().profesional;
 const planHas = f => planOf().feat.includes(f);
 const FAB_OK = ([,l]) => (l!=='Gasto con foto'||planHas('scan')) && (!['Cotización','Nota de venta'].includes(l)||planOf().tabs.includes('docs'));
 // ── Agregar a Google Calendar / Apple (una cita) ──
@@ -518,6 +556,11 @@ const ICON = {
   share:'<path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/>',
   addsq:'<rect x="3" y="3" width="18" height="18" rx="4"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/>',
   dots: '<circle cx="12" cy="5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="19" r="1.4"/>',
+  cart: '<circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.7 13.4a2 2 0 002 1.6h9.7a2 2 0 002-1.6L23 6H6"/>',
+  receipt:'<path d="M5 2h14v20l-3-2-2 2-2-2-2 2-2-2-3 2z"/><line x1="9" y1="7" x2="15" y2="7"/><line x1="9" y1="11" x2="15" y2="11"/><line x1="9" y1="15" x2="13" y2="15"/>',
+  box:  '<path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/>',
+  cash: '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/>',
+  minus:'<line x1="5" y1="12" x2="19" y2="12"/>',
   user: '<path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/>',
   settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/>',
 };
@@ -550,7 +593,7 @@ const Empty = ({emo,title,text}) => html`
   </div>`;
 // Confirmación antes de eliminar: App registra el diálogo en bus.ask
 const bus = {ask:null};
-const ask = (msg,fn,detail) => { if(bus.ask) bus.ask({msg,fn,detail}); else fn(); };
+const ask = (msg,fn,detail,opt) => { if(bus.ask) bus.ask({msg,fn,detail,...(opt||{})}); else fn(); };
 const FormActions = ({isEdit,onDelete,onSave,label,what,detail}) => html`
   <div style="display:flex;gap:8px;margin-top:4px">
     ${isEdit&&html`<button class="btn-d" style="flex:1" onClick=${()=>ask(`¿Eliminar ${what||'este registro'}?`,onDelete,detail)}>Eliminar</button>`}
@@ -596,6 +639,10 @@ const ClientField = ({clients,name,phone,onChange}) => {
 };
 const TABS = [
   {id:'home',    label:'Dashboard', icon:'home'},
+  {id:'pos',     label:'Vender',    icon:'cart'},
+  {id:'sales',   label:'Ventas',    icon:'receipt'},
+  {id:'products',label:'Productos', icon:'box'},
+  {id:'cash',    label:'Caja',      icon:'cash'},
   {id:'finance', label:'Finanzas',  icon:'finance'},
   {id:'appts',   label:'Citas',     icon:'clock'},
   {id:'clients', label:'Clientes',  icon:'user'},
@@ -1046,7 +1093,7 @@ const chartBuckets = per => {
   const mo = todayKey().slice(0,7);
   return Array.from({length:6},(_,i)=>shiftMonth(mo,i-5)).map(ym=>({id:ym,l:new Date(ym+'-15T12:00:00').toLocaleDateString('es-MX',{month:'short'}).replace('.',''),full:fmtMonth(ym),from:ym+'-01',to:ym+'-31'}));
 };
-const PageHome = ({db,setTab,biz,icon,openSettings,profile,setProfile}) => {
+const PageHome = ({db,setTab,biz,icon,openSettings,profile,setProfile,com}) => {
   const [gEdit,setGEdit] = useState(null);
   const today = todayKey();
   const mo = today.slice(0,7);
@@ -1073,11 +1120,23 @@ const PageHome = ({db,setTab,biz,icon,openSettings,profile,setProfile}) => {
   const todays = appts.filter(a=>a.date===today&&a.status!=='cancelada').sort((a,b)=>(a.time||'99').localeCompare(b.time||'99'));
   const pastDebt = appts.filter(a=>a.date<today&&apptOwed(txns,a)>0);
   const owedTotal = debtors.reduce((s,a)=>s+apptOwed(txns,a),0);
+  // Comercio
+  const C = APP.biz==='comercio' && com;
+  const tOk = C ? com.today.filter(s=>s.status==='ok') : [];
+  const tTot = tOk.reduce((a,s)=>a+s.total,0);
+  const topM = {}; tOk.forEach(s=>(s.items||[]).forEach(i=>{ const k=i.pid||i.name, r=topM[k]||(topM[k]={name:i.name,qty:0,amt:0}); r.qty+=Number(i.qty)||0; r.amt+=(Number(i.qty)||0)*(Number(i.price)||0); }));
+  const topList = Object.values(topM).sort((a,b)=>b.amt-a.amt).slice(0,6);
+  const moRows = C ? com.daily.filter(r=>r.day.startsWith(mo)) : [];
+  const moSales = moRows.reduce((a,r)=>a+r.total,0), moCost = moRows.reduce((a,r)=>a+r.cost,0), moN = moRows.reduce((a,r)=>a+r.n,0);
+  const stockOf = p => C ? Number(com.stock[stockKey(com.branch,p.id)])||0 : 0;
+  const lowStock = C ? (db.products||[]).filter(p=>p.track&&p.active!==false&&stockOf(p)<=(Number(p.min)||0)) : [];
+  const hasPos = planOf().tabs.includes('pos');
 
   const kpis = [
     {l:'Ingresos del mes', v:fmtMoney(inc), d:delta(inc,pInc), goodUp:true, i:'up', bg:'var(--pink-soft)', c:C_INC},
     {l:'Gastos del mes',   v:fmtMoney(exp), d:delta(exp,pExp), goodUp:false, i:'down', bg:'var(--violet-soft)', c:C_EXP},
-    {l:'Utilidad',         v:fmtMoney(net), sub:margin===null?'Sin ingresos aún':`Margen ${margin}%`, i:'finance', bg:net>=0?'var(--good-soft)':'var(--bad-soft)', c:net>=0?'var(--good)':'var(--bad)'},
+    {l:'Utilidad',         v:fmtMoney(net), sub:margin===null?'Sin ingresos aún':C&&moCost>0?`Margen ${margin}% · ganancia en ventas ${fmtMoney(moSales-moCost)}`:`Margen ${margin}%`, i:'finance', bg:net>=0?'var(--good-soft)':'var(--bad-soft)', c:net>=0?'var(--good)':'var(--bad)'},
+    C ? {l:'Ventas de hoy', v:fmtMoney(tTot), sub:tOk.length?`${tOk.length} venta${tOk.length===1?'':'s'} · promedio ${fmtMoney(tTot/tOk.length)}`:'Aún no hay ventas hoy', i:'receipt', bg:'var(--good-soft)', c:'var(--good)'} :
     {l:'Por cobrar',       v:fmtMoney(owedTotal), sub:debtors.length?`${debtors.length} cita${debtors.length===1?'':'s'} con saldo`:'Nadie te debe', i:'cal', bg:'var(--warn-soft)', c:'var(--warn)'},
   ];
 
@@ -1091,7 +1150,16 @@ const PageHome = ({db,setTab,biz,icon,openSettings,profile,setProfile}) => {
         <button class="icon-btn mobile-only" onClick=${openSettings} aria-label="Ajustes"><${Ic} n="settings" s=${20}/></button>
       </div>
 
-      <div class="card" style="margin-bottom:16px">
+      ${C ? html`<div class="card" style="margin-bottom:16px">
+        <${CardHead} title=${`Hoy · ${tOk.length} venta${tOk.length===1?'':'s'}`} action=${hasPos?'+ Vender':'+ Registrar venta'} onAction=${()=>hasPos?setTab('pos'):act.quickSale()}/>
+        <div class="rowx" style="justify-content:space-between;flex-wrap:wrap;gap:10px">
+          <p class="num" style="font-size:28px;font-weight:600;letter-spacing:-0.02em">${fmtMoney(tTot)}</p>
+          <div class="rowx" style="gap:14px;flex-wrap:wrap">${Object.keys(PAY).map(k=>{ const v=tOk.reduce((a,s)=>a+(Number((s.split||{})[k])||0),0); return v>0&&html`<span class="muted">${PAY[k]} <b class="num" style="color:var(--ink)">${fmtMoney(v)}</b></span>`; })}</div>
+        </div>
+        ${tOk.length===0?html`<p class="muted" style="margin-top:6px">Aún no registras ventas hoy.</p>`
+          :html`<p class="tiny ellip" style="margin-top:6px">Última venta ${saleTime(tOk[0])} · ${saleSummary(tOk[0])}. <a href="#" style="color:var(--ink-2)" onClick=${e=>{e.preventDefault();setTab('sales');}}>Ver ventas</a></p>`}
+        ${com.err&&html`<p class="tiny" style="color:var(--warn);margin-top:8px">${com.err}</p>`}
+      </div>` : html`      <div class="card" style="margin-bottom:16px">
         <${CardHead} title=${`Hoy · ${todays.length} cita${todays.length===1?'':'s'}`} action="+ Agendar" onAction=${()=>act.newAppt({date:today})}/>
         ${todays.length===0&&html`<p class="muted" style="padding:6px 0">No tienes citas hoy.</p>`}
         ${todays.map(a=>{const ow=apptOwed(txns,a);const st=A_STATUS[a.status]||A_STATUS.pendiente;return html`
@@ -1106,7 +1174,7 @@ const PageHome = ({db,setTab,biz,icon,openSettings,profile,setProfile}) => {
           </div>`;})}
         ${pastDebt.length>0&&html`<p class="tiny" style="margin-top:10px">Además, ${pastDebt.length} cita${pastDebt.length===1?'':'s'} anterior${pastDebt.length===1?'':'es'} te deben <b class="num" style="color:var(--ink)">${fmtMoney(pastDebt.reduce((s,a)=>s+apptOwed(txns,a),0))}</b>. <a href="#" style="color:var(--ink-2)" onClick=${e=>{e.preventDefault();setTab('appts');}}>Ver citas</a></p>`}
       </div>
-
+`}
       <div class="kpis">
         ${kpis.map(k=>html`
           <div class="card">
@@ -1168,7 +1236,15 @@ const PageHome = ({db,setTab,biz,icon,openSettings,profile,setProfile}) => {
             </div>
           </div>
 
-          <div class="card">
+          ${C ? html`<div class="card">
+            <${CardHead} title="Lo más vendido hoy" action="Ver ventas" onAction=${()=>setTab('sales')}/>
+            ${topList.length===0&&html`<p class="muted" style="padding:10px 0">Cuando vendas, aquí verás lo que más sale.</p>`}
+            ${topList.map(r=>html`<div class="list-row">
+              <span class="num muted" style="min-width:40px;font-weight:600">${fmtQty(r.qty)}×</span>
+              <p class="ellip" style="flex:1;font-size:13px;font-weight:500">${r.name}</p>
+              <div class="prog-track" style="width:70px"><div class="prog-fill" style=${{width:Math.round(r.amt/(topList[0].amt||1)*100)+'%'}}/></div>
+              <b class="num" style="min-width:72px;text-align:right">${fmtMoney(r.amt)}</b></div>`)}
+          </div>` : html`          <div class="card">
             <${CardHead} title="Proyectos y sus metas" action="Ver todos" onAction=${()=>setTab('projects')}/>
             ${active.length===0&&html`<p class="muted" style="padding:10px 0">Aún no hay proyectos activos.</p>`}
             ${active.map(p=>{const st=projStats(db,p);return html`
@@ -1180,11 +1256,26 @@ const PageHome = ({db,setTab,biz,icon,openSettings,profile,setProfile}) => {
                 <div class="prog-track" style="width:80px"><div class="prog-fill" style=${{width:`${st.pct}%`}}/></div>
                 <span class="num muted" style="min-width:34px;text-align:right;font-weight:600">${st.pct}%</span>
               </div>`;})}
-          </div>
+          </div>`}
         </div>
 
         <div class="stack" style="gap:16px">
-          <div class="card">
+          ${C ? html`${com.branches.length>1&&html`<div class="card" style="margin-bottom:16px">
+            <${CardHead} title="Sucursales · este mes"/>
+            ${com.branches.map(b=>{ const m=moRows.filter(r=>r.branch===b.id).reduce((a,r)=>a+r.total,0), t=moRows.filter(r=>r.branch===b.id&&r.day===today).reduce((a,r)=>a+r.total,0);
+              return html`<div class="list-row">
+                <div style="flex:1;min-width:0"><p class="ellip" style="font-size:13px;font-weight:600">${b.name}${b.id===com.branch?html` <span class="tiny">· aquí</span>`:''}</p><p class="tiny">Hoy ${fmtMoney(t)}</p></div>
+                <div class="prog-track" style="width:70px"><div class="prog-fill" style=${{width:(moSales?Math.round(m/moSales*100):0)+'%'}}/></div>
+                <b class="num" style="min-width:80px;text-align:right">${fmtMoney(m)}</b></div>`; })}
+          </div>`}
+          ${hasPos ? html`<div class="card">
+            <${CardHead} title="Existencias bajas" action="Productos" onAction=${()=>setTab('products')}/>
+            ${lowStock.length===0?html`<p class="muted" style="padding:10px 0">Todo en orden. Aquí te aviso cuando algo se esté acabando.</p>`
+              :lowStock.slice(0,6).map(p=>html`<div class="list-row"><p class="ellip" style="flex:1;font-size:13px;font-weight:500">${p.name}</p><span class="badge b-warn num">Quedan ${fmtQty(stockOf(p))}</span></div>`)}
+          </div>` : html`<div class="card">
+            <${CardHead} title="Ventas del mes" action="Ver ventas" onAction=${()=>setTab('sales')}/>
+            <p class="muted">Llevas <b class="num" style="color:var(--ink)">${fmtMoney(moSales)}</b> en ${moN} venta${moN===1?'':'s'} este mes.</p>
+          </div>`}` : html`          <div class="card">
             <${CardHead} title="Próximas citas" action="Calendario" onAction=${()=>setTab('cal')}/>
             ${upcoming.length===0&&html`<p class="muted" style="padding:10px 0">No tienes citas pendientes.</p>`}
             ${upcoming.map(a=>html`
@@ -1199,7 +1290,7 @@ const PageHome = ({db,setTab,biz,icon,openSettings,profile,setProfile}) => {
                 </div>
                 ${apptOwed(txns,a)>0&&html`<span class="badge b-warn num">Falta ${fmtMoney(apptOwed(txns,a))}</span>`}
               </div>`)}
-          </div>
+          </div>`}
 
           <div class="card">
             <${CardHead} title="En qué se va el dinero" action="Finanzas" onAction=${()=>setTab('finance')}/>
@@ -1292,7 +1383,8 @@ const PageFinance = ({db,put}) => {
                   <p class="tiny ellip">${t.category}${pName(t.projectId)?` · ${pName(t.projectId)}`:''}</p>
                 </div>
                 <p class="num" style="font-size:14px;font-weight:700;flex-shrink:0">${t.type==='income'?'+':'−'}${fmtMoney(t.amount)}</p>
-                <button class="icon-btn" onClick=${()=>act.editTxn(t)} aria-label="Editar"><${Ic} n="edit" s=${14}/></button>
+                ${t.virtual?html`<button class="icon-btn" onClick=${()=>act.goSales(t.date)} aria-label="Ver ventas del día"><${Ic} n="right" s=${14}/></button>`
+                  :html`<button class="icon-btn" onClick=${()=>act.editTxn(t)} aria-label="Editar"><${Ic} n="edit" s=${14}/></button>`}
               </div>`)}
           </div>
         </div>`)}
@@ -1782,8 +1874,8 @@ const TeamCal = ({owner,only,plan,members,addMember,removeMember,calTok,getCalLi
   const sect = 'padding-top:12px;border-top:1px solid rgb(var(--acc) / 0.12)';
   return html`
     ${owner&&show('plan')&&html`<div style=${only?'':sect}>
-      <div class="rowx" style="justify-content:space-between"><p class="h3">Tu plan</p><span class="badge b-pink">${(PLANS[plan]||PLANS.profesional).l}</span></div>
-      <p class="tiny" style="margin-top:4px">${PLAN_TXT[plan]||PLAN_TXT.profesional}</p>
+      <div class="rowx" style="justify-content:space-between"><p class="h3">Tu plan</p><span class="badge b-pink">${(planSet()[plan]||planSet().profesional).l}</span></div>
+      <p class="tiny" style="margin-top:4px">${(APP.biz==='comercio'?PLAN_TXT_COM:PLAN_TXT)[plan]||PLAN_TXT.profesional}</p>
     </div>`}
     ${owner&&show('team')&&html`<div style=${only?'':sect}>
       <p class="h3" style="margin-bottom:4px">Tu equipo</p>
@@ -1919,13 +2011,14 @@ const Settings = ({open,onClose,biz,setBiz,icon,setIcon,profile,setProfile,sessi
   const [sec,setSec] = useState('perfil');
   const [name,setName] = useState(biz);
   const [ic,setIc] = useState(icon);
-  const [pf,setPf] = useState({ownerName:'',phone:'',instagram:'',email:'',address:'',terms:'',taxName:'IVA',taxRate:'',...(profile||{})});
+  const [pf,setPf] = useState({ownerName:'',phone:'',instagram:'',email:'',address:'',terms:'',taxName:'IVA',taxRate:'',bizType:'servicios',...(profile||{})});
   const setP = (k,v) => setPf({...pf,[k]:v});
-  const dirty = name.trim()!==(biz||'') || ic!==icon || JSON.stringify(pf)!==JSON.stringify({ownerName:'',phone:'',instagram:'',email:'',address:'',terms:'',taxName:'IVA',taxRate:'',...(profile||{})});
+  const dirty = name.trim()!==(biz||'') || ic!==icon || JSON.stringify(pf)!==JSON.stringify({ownerName:'',phone:'',instagram:'',email:'',address:'',terms:'',taxName:'IVA',taxRate:'',bizType:'servicios',...(profile||{})});
   const saveAll = () => { if(name.trim()!==(biz||'')) setBiz(name.trim()); if(ic!==icon) setIcon(ic); if(JSON.stringify(pf)!==JSON.stringify(profile||{})) setProfile(pf); onClose(); };
   const teamOn = !!(profile&&profile.teamMode);
   const setTeam = v => { setProfile({...(profile||{}),teamMode:v}); setPf({...pf,teamMode:v}); };
   const hasTeamPlan = !team || team.plan==='profesional';
+  const brs = Array.isArray(pf.branches)&&pf.branches.length ? pf.branches : [{id:'main',name:'Principal'}];
   const H = (t,sub) => html`<div style="margin-bottom:14px"><p style="font-size:15px;font-weight:600">${t}</p>${sub&&html`<p class="tiny" style="margin-top:2px">${sub}</p>`}</div>`;
   const body = {
     perfil: html`${H('Datos personales','Tu información como dueño de la cuenta.')}
@@ -1938,6 +2031,9 @@ const Settings = ({open,onClose,biz,setBiz,icon,setIcon,profile,setProfile,sessi
       </div>`,
     negocio: html`${H('Negocio','Aparece en el menú y en tus cotizaciones y notas de venta.')}
       <div class="stack" style="gap:12px">
+        <div><label class="lbl">Tipo de negocio</label>
+          <div class="seg">${[['servicios','Servicios'],['comercio','Comercio']].map(([k,l])=>html`<button class=${pf.bizType===k?'on':''} onClick=${()=>setP('bizType',k)}>${l}</button>`)}</div>
+          <p class="tiny" style="margin-top:6px">${pf.bizType==='comercio'?'Ventas, punto de venta, productos y caja.':'Citas, clientes, anticipos y cotizaciones.'} Cambiarlo solo cambia los apartados del menú; no se borra nada.</p></div>
         <div><label class="lbl">Nombre del negocio</label><input value=${name} onInput=${e=>setName(e.target.value)} placeholder="¿Cómo se llama tu negocio?"/></div>
         <div class="grid2">
           <div><label class="lbl">WhatsApp del negocio</label><input type="tel" inputmode="tel" value=${pf.phone} onInput=${e=>setP('phone',e.target.value)} placeholder="10 dígitos"/></div>
@@ -1949,6 +2045,14 @@ const Settings = ({open,onClose,biz,setBiz,icon,setIcon,profile,setProfile,sessi
         </div>
         ${waLink(pf.phone)&&html`<a class="tiny" style="color:var(--ink-2)" href=${waLink(pf.phone)} target="_blank" rel="noopener">Probar que el número abre tu WhatsApp →</a>`}
         <p class="tiny">Los mensajes a tus clientes salen desde el WhatsApp de tu celular o WhatsApp Web: la app abre el chat con el texto listo y tú lo envías.</p>
+        ${pf.bizType==='comercio'&&html`<div style="padding-top:12px;border-top:1px solid var(--line)">
+          <p class="h3" style="margin-bottom:4px">Sucursales (puntos de venta)</p>
+          ${!team||team.plan==='profesional' ? html`<p class="tiny" style="margin-bottom:10px">Cada sucursal tiene su caja y sus existencias. En el Dashboard ves todo junto. En cada dispositivo eliges en qué sucursal está, desde el menú.</p>
+            ${brs.map((b,i)=>html`<div class="rowx" style="margin-bottom:6px"><input value=${b.name} onInput=${e=>setP('branches',brs.map((x,j)=>j===i?{...x,name:e.target.value}:x))} placeholder="Nombre de la sucursal"/>
+              ${brs.length>1&&html`<button class="icon-btn" aria-label="Quitar sucursal" onClick=${()=>setP('branches',brs.filter((_,j)=>j!==i))}><${Ic} n="x" s=${14}/></button>`}</div>`)}
+            <button class="btn-g" onClick=${()=>setP('branches',[...brs,{id:uid(),name:'Sucursal '+(brs.length+1)}])}><${Ic} n="plus" s=${14}/>Agregar sucursal</button>`
+          : html`<p class="tiny">Varias sucursales con un dashboard general están incluidas en el plan Profesional.</p>`}
+        </div>`}
         ${team&&html`<div style="padding-top:12px;border-top:1px solid var(--line)"><${TeamCal} owner=${true} only="plan" ...${team}/></div>`}
       </div>`,
     docs: html`${H('Cotizaciones y notas','Valores que se usan al crear documentos nuevos.')}
@@ -1995,7 +2099,7 @@ const Settings = ({open,onClose,biz,setBiz,icon,setIcon,profile,setProfile,sessi
     <${Modal} open=${open} onClose=${onClose} title="Ajustes" wide=${true}>
       <div class="set-wrap">
         <nav class="set-tabs">
-          ${SET_TABS.map(([k,l,ic2])=>html`<button class=${'nav-item'+(sec===k?' active':'')} onClick=${e=>{setSec(k);e.currentTarget.scrollIntoView({block:'nearest',inline:'center',behavior:'smooth'});}}><${Ic} n=${ic2} s=${15}/>${l}</button>`)}
+          ${SET_TABS.filter(([k])=>APP.biz!=='comercio'||!['equipo','cal'].includes(k)).map(([k,l,ic2])=>html`<button class=${'nav-item'+(sec===k?' active':'')} onClick=${e=>{setSec(k);e.currentTarget.scrollIntoView({block:'nearest',inline:'center',behavior:'smooth'});}}><${Ic} n=${ic2} s=${15}/>${l}</button>`)}
         </nav>
         <div style="min-width:0">
           ${body[sec]}
@@ -2049,7 +2153,7 @@ const AuthScreen = () => {
       <div class="auth-card fade-up">
         <img src="icon.svg" width="40" height="40" alt="" style="border-radius:10px;margin-bottom:14px"/>
         <p style="font-size:18px;font-weight:600;letter-spacing:-0.02em">${isUp?'Crea tu cuenta':'Inicia sesión en ritual.'}</p>
-        <p class="muted" style="margin:4px 0 20px">Ingresos, citas y proyectos de tu negocio.</p>
+        <p class="muted" style="margin:4px 0 20px">Ventas, citas, clientes y finanzas de tu negocio.</p>
         <button class="btn-g" style="width:100%;min-height:38px;gap:10px" onClick=${google}>
           <svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.2C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.2 5.500-4.800 7.200l7.500 5.800c4.400-4.100 7.100-10.100 7.100-17.500z"/><path fill="#FBBC05" d="M10.500 28.600c-.5-1.400-.8-3-.8-4.600s.3-3.200.8-4.600l-7.900-6.200C.9 16.500 0 20.100 0 24s.9 7.500 2.600 10.800l7.900-6.200z"/><path fill="#34A853" d="M24 48c6.500 0 11.900-2.100 15.900-5.800l-7.500-5.800c-2.100 1.400-4.800 2.300-8.400 2.300-6.300 0-11.600-4.200-13.500-9.900l-7.900 6.200C6.500 42.600 14.600 48 24 48z"/></svg>
           Continuar con Google
@@ -2073,14 +2177,655 @@ const AuthScreen = () => {
 // ══════════════════════════════════════════════════════════════════════════
 // APP ROOT  — all data lives in `db`; `put` is the single write path
 // ══════════════════════════════════════════════════════════════════════════
-const EMPTY = {txns:[],appts:[],projects:[],goals:[],clients:[],docs:[],services:[],recurring:[]};
+// ══════════════════════════════════════════════════════════════════════════
+// COMERCIO  (registro de ventas, punto de venta, productos, caja y sucursales)
+// Las ventas viven en su propia tabla (una fila por venta) para que no se pisen
+// aunque cobren varios dispositivos a la vez.
+// ══════════════════════════════════════════════════════════════════════════
+const PAY = {efectivo:'Efectivo',tarjeta:'Tarjeta',transferencia:'Transferencia'};
+const COM = {uid:null};
+const fmtQty = q => { const v=Number(q)||0; return Number.isInteger(v)?String(v):String(Math.round(v*1000)/1000); };
+const hhmm = iso => iso ? new Date(iso).toLocaleTimeString('es-MX',{hour:'numeric',minute:'2-digit'}) : '';
+const saleTime = s => hhmm(s.ts);
+const saleSummary = s => (s.items||[]).map(i=>`${Number(i.qty)!==1?fmtQty(i.qty)+'× ':''}${i.name}`).join(', ') || 'Venta';
+const saleFolio = s => String(s.id||'').slice(-6).toUpperCase();
+const payLabel = s => { const ks=Object.keys(s.split||{}).filter(k=>Number(s.split[k])>0); return ks.length>1?'Mixto':PAY[ks[0]||s.pay]||'Efectivo'; };
+const branchName = (com,id) => com.branches.length>1 ? ((com.branches.find(b=>b.id===id)||{}).name||'') : '';
+const stockKey = (b,p) => b+'|'+p;
+const rowToSale = r => ({...(r.data||{}),id:r.id,branch:r.branch,day:r.day,ts:r.created_at,total:Number(r.total)||0,cost:Number(r.cost)||0,pay:r.pay,status:r.status,shift:r.shift||''});
+const saleToRow = s => { const {id,branch,day,ts,total,cost,pay,status,shift,...data}=s;
+  return {id,owner:COM.uid,branch:branch||'main',day,created_at:ts,total,cost:cost||0,pay:pay||'efectivo',status:status||'ok',shift:shift||null,data}; };
+// Mismas reglas que la base de datos, para el modo sin nube y para ver los cambios al instante.
+const localStockMove = (st,s,sgn) => (s.items||[]).forEach(i=>{ if(i.pid&&i.track){ const k=stockKey(s.branch||'main',i.pid); st[k]=(Number(st[k])||0)+sgn*(Number(i.qty)||0); } });
+const comErrText = e => { const m=String((e&&(e.message||e.details))||e||''), c=String((e&&e.code)||'');
+  return /ritual_(sales|stock)|does not exist|schema cache|42P01|PGRST20/i.test(m+' '+c)
+    ? 'Para guardar ventas en la nube falta correr el archivo supabase/comercio.sql en Supabase → SQL Editor. Mientras, las ventas se guardan en este dispositivo.'
+    : /fetch|network|Failed/i.test(m) ? 'Sin internet: las ventas se guardan en este dispositivo y se suben solas al volver la conexión.' : 'Problema con las ventas en la nube: '+m; };
+const ComErr = ({com}) => com&&com.err ? html`<div class="card" style="border-color:var(--warn);background:var(--warn-soft);margin-bottom:14px">
+  <p style="font-weight:600;font-size:13px">Ventas sin conexión a la nube</p><p class="tiny" style="margin-top:2px">${com.err}</p></div>` : null;
+
+const salesApi = {
+  async range(from,to,branch){
+    if(!SUPA_KEY) return load('sales',[]).filter(s=>s.day>=from&&s.day<=to&&(!branch||s.branch===branch)).sort((a,b)=>(b.ts||'').localeCompare(a.ts||''));
+    let out=[];
+    for(let i=0;i<20000;i+=1000){
+      let q=sb.from('ritual_sales').select('id,branch,day,created_at,total,cost,pay,status,shift,data').eq('owner',COM.uid).gte('day',from).lte('day',to);
+      if(branch) q=q.eq('branch',branch);
+      const {data,error}=await q.order('created_at',{ascending:false}).range(i,i+999);
+      if(error) throw error;
+      out=out.concat(data.map(rowToSale)); if(data.length<1000) break;
+    }
+    return out;
+  },
+  async save(s){
+    if(!SUPA_KEY){
+      const l=load('sales',[]), st=load('stock',{}), i=l.findIndex(x=>x.id===s.id);
+      if(i>=0&&l[i].status==='ok') localStockMove(st,l[i],1);
+      if(s.status==='ok') localStockMove(st,s,-1);
+      if(i>=0) l[i]=s; else l.unshift(s);
+      save('sales',l); save('stock',st); return;
+    }
+    const {error}=await sb.from('ritual_sales').upsert(saleToRow(s)); if(error) throw error;
+  },
+  async daily(){
+    if(!SUPA_KEY){ const m={};
+      load('sales',[]).filter(s=>s.status==='ok').forEach(s=>{ const k=s.branch+'|'+s.day, r=m[k]||(m[k]={branch:s.branch,day:s.day,total:0,cost:0,n:0,by_pay:{}});
+        r.total+=s.total; r.cost+=s.cost||0; r.n++; Object.entries(s.split||{}).forEach(([p,v])=>{ r.by_pay[p]=(r.by_pay[p]||0)+(Number(v)||0); }); });
+      return Object.values(m); }
+    let out=[];
+    for(let i=0;i<20000;i+=1000){
+      const {data,error}=await sb.from('ritual_sales_daily').select('branch,day,total,cost,n,by_pay').eq('owner',COM.uid).order('day',{ascending:false}).range(i,i+999);
+      if(error) throw error;
+      out=out.concat(data.map(r=>({...r,total:Number(r.total)||0,cost:Number(r.cost)||0,n:Number(r.n)||0}))); if(data.length<1000) break;
+    }
+    return out;
+  },
+  async stock(){
+    if(!SUPA_KEY) return load('stock',{});
+    const {data,error}=await sb.from('ritual_stock').select('branch,pid,qty').eq('owner',COM.uid); if(error) throw error;
+    return Object.fromEntries(data.map(r=>[stockKey(r.branch,r.pid),Number(r.qty)||0]));
+  },
+  async stockAdd(b,p,d){
+    if(!SUPA_KEY){ const st=load('stock',{}), k=stockKey(b,p); st[k]=(Number(st[k])||0)+d; save('stock',st); return; }
+    const {error}=await sb.rpc('ritual_stock_add',{b,p,d}); if(error) throw error;
+  },
+};
+
+// ── Ticket (80 mm, para impresora de tickets o para mandar por WhatsApp) ──
+const buildTicket = (s,{biz,profile,branchName:bn}) => {
+  const P=profile||{}, items=s.items||[], t=pdfTxt;
+  const h = 86 + items.length*10 + (s.discount?6:0) + Object.keys(s.split||{}).length*5 + (s.change?6:0) + (s.client?6:0) + (s.note?10:0);
+  const doc=new JsPDF({unit:'mm',format:[80,Math.max(110,h)]});
+  const W=80, L=6, R=W-6; let y=10;
+  doc.setFont('helvetica','bold'); doc.setFontSize(12); doc.text(t(biz||'Mi negocio'),W/2,y,{align:'center'}); y+=5;
+  doc.setFont('helvetica','normal'); doc.setFontSize(8);
+  [bn,P.address,P.phone?'Tel. '+P.phone:'',P.instagram].filter(Boolean).forEach(l=>{ doc.text(t(l),W/2,y,{align:'center'}); y+=4; });
+  y+=1; doc.text(t(new Date(s.ts||Date.now()).toLocaleString('es-MX',{dateStyle:'medium',timeStyle:'short'})),W/2,y,{align:'center'}); y+=4;
+  doc.text('Ticket '+t(saleFolio(s)),W/2,y,{align:'center'}); y+=3;
+  const line=()=>{ doc.setLineDashPattern([0.8,0.8],0); doc.line(L,y,R,y); y+=4; };
+  line();
+  items.forEach(i=>{ const tot=(Number(i.qty)||0)*(Number(i.price)||0), nm=doc.splitTextToSize(t(i.name),46);
+    doc.text(nm,L,y); doc.text(t(fmtMoney(tot)),R,y,{align:'right'}); y+=4*nm.length;
+    if(Number(i.qty)!==1){ doc.setTextColor(120); doc.text(t(`${fmtQty(i.qty)} x ${fmtMoney(i.price)}`),L,y); doc.setTextColor(0); y+=4; } });
+  line();
+  if(s.discount){ doc.text('Descuento',L,y); doc.text('-'+t(fmtMoney(s.discount)),R,y,{align:'right'}); y+=5; }
+  doc.setFont('helvetica','bold'); doc.setFontSize(11); doc.text('TOTAL',L,y); doc.text(t(fmtMoney(s.total)),R,y,{align:'right'}); y+=6;
+  doc.setFont('helvetica','normal'); doc.setFontSize(8);
+  Object.entries(s.split||{}).filter(([,v])=>Number(v)>0).forEach(([k,v])=>{ doc.text(t(PAY[k]||k),L,y); doc.text(t(fmtMoney(k==='efectivo'&&s.received>v?s.received:v)),R,y,{align:'right'}); y+=4; });
+  if(s.change>0){ doc.text('Cambio',L,y); doc.text(t(fmtMoney(s.change)),R,y,{align:'right'}); y+=5; }
+  if(s.client){ doc.text(t('Cliente: '+s.client),L,y); y+=5; }
+  if(s.note){ const n=doc.splitTextToSize(t(s.note),R-L); doc.text(n,L,y); y+=4*n.length; }
+  y+=3; doc.setFontSize(9); doc.text(t('¡Gracias por su compra!'),W/2,y,{align:'center'}); y+=4;
+  doc.setFontSize(7); doc.setTextColor(120); doc.text(t('Este ticket no es un comprobante fiscal.'),W/2,y,{align:'center'});
+  return doc;
+};
+const shareTicket = async (s,ctx,mode) => {
+  await loadPdf();
+  const doc=buildTicket(s,ctx), name=`ticket-${saleFolio(s)}.pdf`;
+  if(mode==='print'){ doc.autoPrint(); const w=window.open(URL.createObjectURL(doc.output('blob')),'_blank'); if(!w) doc.save(name); return 'ok'; }
+  if(mode==='wa'){
+    const file=new File([doc.output('blob')],name,{type:'application/pdf'});
+    const text=`${ctx.biz?ctx.biz+' · ':''}Ticket ${saleFolio(s)} · Total ${fmtMoney(s.total)}. ¡Gracias por tu compra!`;
+    if(navigator.canShare&&navigator.canShare({files:[file]})){
+      try{ await navigator.share({files:[file],text}); return 'ok'; }catch(e){ if(e&&e.name==='AbortError') return 'abort'; }
+    }
+    doc.save(name); window.open('https://wa.me/?text='+encodeURIComponent(text),'_blank','noopener'); return 'fallback';
+  }
+  doc.save(name); return 'ok';
+};
+const TicketButtons = ({s,ctx}) => {
+  const [msg,setMsg] = useState('');
+  const run = async m => { try{ const r=await shareTicket(s,ctx,m); setMsg(r==='fallback'?'Se descargó el ticket y se abrió WhatsApp: adjunta el archivo en el chat.':''); }catch(e){ setMsg('No se pudo generar el ticket. Revisa tu conexión.'); } };
+  return html`<div>
+    <div class="rowx" style="flex-wrap:wrap;gap:8px;justify-content:center">
+      <button class="btn-g" onClick=${()=>run('print')}><${Ic} n="receipt" s=${14}/>Imprimir</button>
+      <button class="btn-g" onClick=${()=>run('pdf')}><${Ic} n="download" s=${14}/>PDF</button>
+      <button class="btn-g" onClick=${()=>run('wa')}><${Ic} n="share" s=${14}/>WhatsApp</button>
+    </div>
+    ${msg&&html`<p class="tiny" style="margin-top:8px;text-align:center">${msg}</p>`}
+  </div>`;
+};
+
+const SaleView = ({s,com,biz,profile,onClose}) => {
+  const bn = branchName(com,s.branch);
+  return html`<${Modal} open=${true} onClose=${onClose} title=${'Venta '+saleFolio(s)}>
+    <div class="stack" style="gap:12px">
+      <p class="muted">${fmtLong(s.day)} · ${saleTime(s)}${bn?' · '+bn:''}${s.status!=='ok'?html` · <span class="badge b-mute">Cancelada</span>`:''}</p>
+      <div class="card" style="padding:4px 14px">${(s.items||[]).map(i=>html`<div class="list-row">
+        <span class="num muted" style="min-width:34px">${fmtQty(i.qty)}×</span><span class="ellip" style="flex:1">${i.name}</span>
+        <b class="num">${fmtMoney((Number(i.qty)||0)*(Number(i.price)||0))}</b></div>`)}</div>
+      ${s.discount>0&&html`<div class="rowx" style="justify-content:space-between"><span class="muted">Descuento</span><span class="num">−${fmtMoney(s.discount)}</span></div>`}
+      <div class="rowx" style="justify-content:space-between"><b>Total</b><b class="num" style="font-size:18px">${fmtMoney(s.total)}</b></div>
+      <p class="tiny">${Object.entries(s.split||{}).filter(([,v])=>Number(v)>0).map(([k,v])=>`${PAY[k]||k} ${fmtMoney(v)}`).join(' · ')}${s.change>0?` · Cambio ${fmtMoney(s.change)}`:''}${s.client?` · ${s.client}`:''}</p>
+      ${s.note&&html`<p class="tiny">${s.note}</p>`}
+      <${TicketButtons} s=${s} ctx=${{biz,profile,branchName:bn}}/>
+      ${s.status==='ok'&&html`<button class="btn-d" style="align-self:flex-start" onClick=${()=>ask('¿Cancelar esta venta?',()=>{ com.cancelSale(s); onClose(); },
+        'Se quita de tus ventas e ingresos, y los productos regresan a existencias.',{btn:'Sí, cancelar',done:'Venta cancelada.',undo:()=>com.restoreSale(s)})}>Cancelar venta</button>`}
+    </div><//>`;
+};
+
+// ── Registro rápido de una venta (lo principal en el plan Sencillo) ──
+const QuickSale = ({db,com}) => {
+  const [f,setF] = useState(null);
+  const [okMsg,setOkMsg] = useState('');
+  act.quickSale = (o={}) => { setOkMsg(''); setF({amount:'',name:'',qty:'1',pid:'',pay:'efectivo',day:o.day||todayKey(),note:''}); };
+  if(!f) return null;
+  const prods=(db.products||[]).filter(p=>p.active!==false);
+  const unit = id => Number((prods.find(p=>p.id===id)||{}).price)||0;
+  const pick = p => setF({...f,name:p.name,pid:p.id,amount:String(Math.round(unit(p.id)*(Number(f.qty)||1)*100)/100)});
+  const setQty = v => setF({...f,qty:v,amount:f.pid?String(Math.round(unit(f.pid)*(Number(v)||0)*100)/100):f.amount});
+  const ready = Number(f.amount)>0;
+  const go = more => {
+    if(!ready) return;
+    const tot=Math.round(Number(f.amount)*100)/100, q=Number(f.qty)>0?Number(f.qty):1, nm=f.name.trim();
+    const p=prods.find(x=>x.id===f.pid) || (nm&&prods.find(x=>x.name.toLowerCase()===nm.toLowerCase()));
+    const isToday=f.day===todayKey();
+    const s={id:uid(),branch:com.branch,day:f.day,ts:isToday?new Date().toISOString():new Date(f.day+'T12:00:00').toISOString(),
+      items:[{pid:p?p.id:'',name:nm||(p&&p.name)||'Venta',qty:q,price:Math.round(tot/q*100)/100,cost:p?Number(p.cost)||0:0,track:!!(p&&p.track)}],
+      total:tot,cost:p?Math.round((Number(p.cost)||0)*q*100)/100:0,discount:0,pay:f.pay,split:{[f.pay]:tot},received:0,change:0,
+      client:'',note:f.note.trim(),status:'ok',shift:isToday&&com.openShift?com.openShift.id:''};
+    com.saveSale(s,null);
+    if(more){ setOkMsg(`Listo: venta de ${fmtMoney(tot)} registrada.`); setF({...f,amount:'',name:'',qty:'1',pid:'',note:''}); }
+    else { setF(null); act.flash&&act.flash(`Venta de ${fmtMoney(tot)} registrada.`); }
+  };
+  return html`<${Modal} open=${true} onClose=${()=>setF(null)} title="Registrar venta">
+    <div class="stack" style="gap:12px">
+      <div><label class="lbl">Monto total</label>
+        <input class="num" type="number" inputmode="decimal" min="0" step="0.01" value=${f.amount} onInput=${e=>setF({...f,amount:e.target.value})} placeholder="$0" autoFocus
+          style="font-size:22px;font-weight:600;min-height:50px" onKeyDown=${e=>{ if(e.key==='Enter') go(false); }}/></div>
+      ${prods.length>0&&html`<div><label class="lbl">Producto (opcional)</label>
+        <div class="rowx" style="flex-wrap:wrap;gap:6px">${prods.slice(0,16).map(p=>html`<button class=${'tab-pill'+(f.pid===p.id?' active':'')} style="font-size:12px" onClick=${()=>pick(p)}>${p.name} · ${fmtMoney(p.price)}</button>`)}</div></div>`}
+      <div class="grid2">
+        <div><label class="lbl">Qué vendiste (opcional)</label><input value=${f.name} onInput=${e=>setF({...f,name:e.target.value,pid:''})} placeholder="Ej. Pan dulce" list="qs-prods"/>
+          <datalist id="qs-prods">${prods.map(p=>html`<option value=${p.name}/>`)}</datalist></div>
+        <div><label class="lbl">Cantidad</label><input type="number" inputmode="decimal" min="0" value=${f.qty} onInput=${e=>setQty(e.target.value)}/></div>
+      </div>
+      <div><label class="lbl">Forma de pago</label>
+        <div class="seg">${Object.entries(PAY).map(([k,l])=>html`<button class=${f.pay===k?'on':''} onClick=${()=>setF({...f,pay:k})}>${l}</button>`)}</div></div>
+      <div class="grid2">
+        <div><label class="lbl">Fecha</label><input type="date" value=${f.day} max=${todayKey()} onChange=${e=>setF({...f,day:e.target.value||todayKey()})}/></div>
+        <div><label class="lbl">Nota (opcional)</label><input value=${f.note} onInput=${e=>setF({...f,note:e.target.value})} placeholder="Ej. pedido de la señora Rosa"/></div>
+      </div>
+      ${okMsg&&html`<p class="tiny" style="color:var(--good);font-weight:600">${okMsg}</p>`}
+      <div class="rowx" style="gap:8px">
+        <button class="btn-g" style="flex:1;justify-content:center" disabled=${!ready} onClick=${()=>go(true)}>Guardar y otra</button>
+        <button class="btn-p" style="flex:1;justify-content:center" disabled=${!ready} onClick=${()=>go(false)}>Guardar venta</button>
+      </div>
+    </div><//>`;
+};
+
+// ── PAGE: Ventas (historial por día) ──
+const PageSales = ({com,setTab,biz,profile}) => {
+  const today=todayKey();
+  const [day,setDay] = useState(()=>{ const d=act.salesDay||today; act.salesDay=''; return d; });
+  const [bf,setBf] = useState('');
+  const [list,setList] = useState(null);
+  const [view,setView] = useState(null);
+  useEffect(()=>{
+    if(day===today) return;
+    let dead=false; setList(null);
+    salesApi.range(day,day).then(l=>{ if(!dead) setList(l); }).catch(()=>{ if(!dead) setList([]); });
+    return ()=>{ dead=true; };
+  },[day,com.ver]);
+  const all = day===today ? com.today : (list||[]);
+  const shown = all.filter(s=>!bf||s.branch===bf);
+  const ok = shown.filter(s=>s.status==='ok');
+  const tot = ok.reduce((a,s)=>a+s.total,0);
+  const moRows = com.daily.filter(r=>r.day.startsWith(day.slice(0,7))&&(!bf||r.branch===bf));
+  const moTot = moRows.reduce((a,r)=>a+r.total,0);
+  const byPay={}; ok.forEach(s=>Object.entries(s.split||{}).forEach(([k,v])=>{ byPay[k]=(byPay[k]||0)+(Number(v)||0); }));
+  const move = n => setDay(dKey(addDays(new Date(day+'T12:00:00'),n)));
+  const hasPos = planOf().tabs.includes('pos');
+  const cur = view && (all.find(x=>x.id===view.id)||view);
+  return html`
+    <div class="page fade-up">
+      <div class="page-header">
+        <div class="col"><h2 class="h1">Ventas</h2><p class="muted">${day===today?'Hoy, ':''}${fmtLong(day)}</p></div>
+        <div class="rowx" style="gap:8px">
+          ${hasPos&&html`<button class="btn-g" onClick=${()=>setTab('pos')}><${Ic} n="cart" s=${14}/>Punto de venta</button>`}
+          <button class="btn-p" onClick=${()=>act.quickSale({day})}><${Ic} n="plus" s=${14} c="var(--on-acc)"/>Registrar venta</button>
+        </div>
+      </div>
+      <${ComErr} com=${com}/>
+      <div class="rowx" style="margin-bottom:16px;flex-wrap:wrap">
+        <div class="rowx" style="gap:2px;background:var(--pill);border:1px solid var(--line);border-radius:20px;padding:2px">
+          <button class="icon-btn" onClick=${()=>move(-1)} aria-label="Día anterior"><${Ic} n="left" s=${16}/></button>
+          <span style="font-size:12px;font-weight:600;min-width:110px;text-align:center;text-transform:capitalize">${day===today?'Hoy':fmtDate(day)}</span>
+          <button class="icon-btn" disabled=${day>=today} style=${{opacity:day>=today?0.35:1}} onClick=${()=>day<today&&move(1)} aria-label="Día siguiente"><${Ic} n="right" s=${16}/></button>
+        </div>
+        ${day!==today&&html`<button class="tab-pill" onClick=${()=>setDay(today)}>Hoy</button>`}
+        <input type="date" value=${day} max=${today} onChange=${e=>e.target.value&&setDay(e.target.value)} aria-label="Elegir día" style="width:auto;min-height:32px;font-size:12px"/>
+        ${com.branches.length>1&&html`<select value=${bf} onChange=${e=>setBf(e.target.value)} style="width:auto;min-height:32px;font-size:12px"><option value="">Todas las sucursales</option>${com.branches.map(b=>html`<option value=${b.id}>${b.name}</option>`)}</select>`}
+      </div>
+      <div class="kpis">
+        ${[['Vendido',fmtMoney(tot),'receipt'],['Ventas',String(ok.length),'cart'],['Ticket promedio',fmtMoney(ok.length?tot/ok.length:0),'tag'],
+           ['En '+new Date(day+'T12:00:00').toLocaleDateString('es-MX',{month:'long'}),fmtMoney(moTot),'finance']].map(([l,v,i])=>html`
+          <div class="card" style="padding:14px">
+            <div class="rowx" style="gap:8px;margin-bottom:6px"><div class="chip" style="background:var(--good-soft);width:26px;height:26px;border-radius:9px"><${Ic} n=${i} s=${13} c="var(--good)"/></div><span class="muted">${l}</span></div>
+            <p class="num" style="font-size:19px;font-weight:700;letter-spacing:-0.3px">${v}</p>
+          </div>`)}
+      </div>
+      ${Object.values(byPay).some(v=>v>0)&&html`<p class="tiny" style="margin:-4px 0 14px">${Object.entries(byPay).filter(([,v])=>v>0).map(([k,v])=>`${PAY[k]||k} ${fmtMoney(v)}`).join(' · ')}</p>`}
+      ${day!==today&&list===null ? html`<p class="muted">Cargando…</p>`
+        : shown.length===0 ? html`<${Empty} emo="🧾" title="Sin ventas este día" text=${hasPos?'Cobra desde el punto de venta o registra una venta rápida.':'Registra una venta con el botón de arriba.'}/>`
+        : html`<div class="card" style="padding:4px 16px">${shown.map(s=>html`
+          <div class="list-row" style=${{cursor:'pointer',opacity:s.status==='ok'?1:0.5}} onClick=${()=>setView(s)}>
+            <span class="num muted" style="width:66px;flex-shrink:0;font-weight:600;font-size:12px;white-space:nowrap">${saleTime(s)}</span>
+            <div style="flex:1;min-width:0">
+              <p class="ellip" style=${{fontSize:13,fontWeight:500,textDecoration:s.status==='ok'?'none':'line-through'}}>${saleSummary(s)}</p>
+              <p class="tiny ellip">${payLabel(s)}${branchName(com,s.branch)?' · '+branchName(com,s.branch):''}${s.client?' · '+s.client:''}${s.status!=='ok'?' · Cancelada':''}${com.pendIds.has(s.id)?' · Sin subir':''}</p>
+            </div>
+            <b class="num" style="font-size:14px">${fmtMoney(s.total)}</b>
+          </div>`)}</div>`}
+      ${cur&&html`<${SaleView} s=${cur} com=${com} biz=${biz} profile=${profile} onClose=${()=>setView(null)}/>`}
+    </div>`;
+};
+
+// ── PAGE: Punto de venta ──
+const payCalc = (pay,total) => {
+  if(!pay) return {};
+  if(pay.method==='mixto'){
+    const sp=Object.fromEntries(Object.entries(pay.split).map(([k,v])=>[k,Number(v)||0]).filter(([,v])=>v>0));
+    const paid=Object.values(sp).reduce((a,v)=>a+v,0), change=Math.max(0,Math.round((paid-total)*100)/100), cash=sp.efectivo||0;
+    if(change>0&&cash) sp.efectivo=Math.round((cash-change)*100)/100;
+    return {split:sp,paid,change,received:cash,falta:Math.max(0,Math.round((total-paid)*100)/100),ok:paid>0&&paid>=total-0.004&&(change===0||cash>=change)};
+  }
+  if(pay.method==='efectivo'){
+    const r=pay.recv===''?total:Number(pay.recv)||0;
+    return {split:{efectivo:total},paid:r,received:r,change:Math.max(0,Math.round((r-total)*100)/100),falta:Math.max(0,Math.round((total-r)*100)/100),ok:r>=total-0.004};
+  }
+  return {split:{[pay.method]:total},paid:total,received:0,change:0,falta:0,ok:true};
+};
+const PagePos = ({db,com,setTab,biz,profile}) => {
+  const prods=(db.products||[]).filter(p=>p.active!==false);
+  const cats=[...new Set(prods.map(p=>p.cat).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+  const [q,setQ] = useState(''), [cat,setCat] = useState('');
+  const [cart,setCart] = useState(()=>load('ritual-cart',[]));
+  useEffect(()=>{ save('ritual-cart',cart); },[cart]);
+  const [disc,setDisc] = useState(''), [client,setClient] = useState('');
+  const [sheet,setSheet] = useState(false), [pay,setPay] = useState(null), [done,setDone] = useState(null), [free,setFree] = useState(null);
+  const stockOf = p => Number(com.stock[stockKey(com.branch,p.id)])||0;
+  const inCart = id => cart.filter(x=>x.pid===id).reduce((a,x)=>a+x.qty,0);
+  const add = (p,qty=1) => setCart(c=>{ const i=p.id?c.findIndex(x=>x.pid===p.id):-1;
+    if(i>=0) return c.map((x,j)=>j===i?{...x,qty:Math.round((x.qty+qty)*1000)/1000}:x);
+    return [...c,{key:uid(),pid:p.id||'',name:p.name,price:Number(p.price)||0,cost:Number(p.cost)||0,track:!!p.track,qty}]; });
+  const setLine = (k,v) => setCart(c=>v<=0?c.filter(x=>x.key!==k):c.map(x=>x.key===k?{...x,qty:v}:x));
+  const sub=Math.round(cart.reduce((a,x)=>a+x.qty*x.price,0)*100)/100, dsc=Math.min(sub,Math.max(0,Number(disc)||0)), total=Math.round((sub-dsc)*100)/100;
+  const nItems=cart.reduce((a,x)=>a+x.qty,0);
+  const ql=q.trim().toLowerCase();
+  const list=prods.filter(p=>(!cat||p.cat===cat)&&(!ql||p.name.toLowerCase().includes(ql)||(p.code||'').toLowerCase().includes(ql))).sort((a,b)=>a.name.localeCompare(b.name));
+  // Lector de código de barras (USB/Bluetooth): escribe el código y da Enter.
+  const onKey = e => { if(e.key!=='Enter') return; const ex=prods.find(p=>p.code&&p.code.toLowerCase()===ql)||(list.length===1?list[0]:null); if(ex){ add(ex); setQ(''); } };
+  const pc = payCalc(pay,total);
+  const finish = () => {
+    if(!cart.length||!pc.ok) return;
+    const s={id:uid(),branch:com.branch,day:todayKey(),ts:new Date().toISOString(),items:cart.map(({key,...i})=>i),total,
+      cost:Math.round(cart.reduce((a,x)=>a+x.qty*x.cost,0)*100)/100,discount:dsc,pay:pay.method,split:pc.split,received:pc.received||0,change:pc.change||0,
+      client:client.trim(),note:'',status:'ok',shift:com.openShift?com.openShift.id:''};
+    com.saveSale(s,null); setDone(s); setPay(null); setCart([]); setDisc(''); setClient(''); setSheet(false);
+  };
+  const bills=[20,50,100,200,500,1000].filter(b=>b>total).slice(0,4);
+  const bn=branchName(com,com.branch);
+  return html`
+    <div class="page fade-up pos-page">
+      <div class="page-header">
+        <div class="col"><h2 class="h1">Vender</h2>
+          <p class="muted">${bn?bn+' · ':''}${com.openShift?`Caja abierta desde las ${hhmm(com.openShift.openedAt)}`:'Caja cerrada'}</p></div>
+        <div class="rowx" style="gap:8px">
+          ${!com.openShift&&html`<button class="btn-g" onClick=${()=>setTab('cash')}><${Ic} n="cash" s=${14}/>Abrir caja</button>`}
+          <button class="btn-g" onClick=${()=>setTab('sales')}><${Ic} n="receipt" s=${14}/>Ventas de hoy</button>
+        </div>
+      </div>
+      <${ComErr} com=${com}/>
+      <div class="pos">
+        <div style="min-width:0">
+          <div class="rowx" style="gap:8px;margin-bottom:10px">
+            <input value=${q} onInput=${e=>setQ(e.target.value)} onKeyDown=${onKey} placeholder="Buscar producto o escanear código" style="flex:1" aria-label="Buscar producto"/>
+            <button class="btn-g" onClick=${()=>setFree({name:'',price:'',qty:'1'})}><${Ic} n="plus" s=${14}/>Libre</button>
+          </div>
+          ${cats.length>0&&html`<div class="rowx" style="gap:6px;overflow-x:auto;margin-bottom:12px;padding-bottom:2px">
+            ${[['','Todos'],...cats.map(c=>[c,c])].map(([v,l])=>html`<button class=${'tab-pill'+(cat===v?' active':'')} style="flex-shrink:0" onClick=${()=>setCat(v)}>${l}</button>`)}</div>`}
+          ${prods.length===0 ? html`<div class="card" style="text-align:center;padding:28px 18px">
+              <p style="font-weight:600;margin-bottom:4px">Aún no tienes productos</p>
+              <p class="muted" style="margin-bottom:14px">Da de alta lo que vendes para cobrar con un toque. Mientras, puedes cobrar con "Libre".</p>
+              <button class="btn-p" onClick=${()=>setTab('products')}><${Ic} n="plus" s=${14} c="var(--on-acc)"/>Agregar productos</button></div>`
+            : list.length===0 ? html`<p class="muted" style="padding:20px 0;text-align:center">Sin resultados para "${q}".</p>`
+            : html`<div class="prod-grid">${list.map(p=>{ const n=inCart(p.id), st=stockOf(p); return html`
+              <button class="prod-btn" onClick=${()=>add(p)}>
+                ${n>0&&html`<span class="qty-badge num">${fmtQty(n)}</span>`}
+                <span class="ellip2" style="font-weight:600;font-size:13px;line-height:1.3">${p.name}</span>
+                <span class="rowx" style="justify-content:space-between;width:100%;gap:6px"><b class="num">${fmtMoney(p.price)}</b>
+                  ${p.track&&html`<span class="tiny num" style=${{color:st<=0?'var(--bad)':st<=(Number(p.min)||0)?'var(--warn)':'var(--ink-3)'}}>${fmtQty(st)} disp.</span>`}</span>
+              </button>`; })}</div>`}
+        </div>
+
+        <div class=${'pos-cart card'+(sheet?' show':'')}>
+          <div class="rowx" style="justify-content:space-between">
+            <p class="h3">Venta actual</p>
+            <div class="rowx" style="gap:4px">
+              ${cart.length>0&&html`<button class="btn-g" style="min-height:28px;font-size:12px" onClick=${()=>{ const old=cart; ask('¿Vaciar la venta actual?',()=>setCart([]),'Se quitan todos los productos de esta venta.',{btn:'Sí, vaciar',done:'Venta vaciada.',undo:()=>setCart(old)}); }}>Vaciar</button>`}
+              ${sheet&&html`<button class="icon-btn" aria-label="Cerrar" onClick=${()=>setSheet(false)}><${Ic} n="x" s=${16}/></button>`}
+            </div>
+          </div>
+          ${cart.length===0&&html`<p class="muted" style="padding:16px 0;text-align:center">Toca un producto para agregarlo.</p>`}
+          <div style="display:flex;flex-direction:column">${cart.map(x=>html`
+            <div class="list-row" style="padding:8px 0">
+              <div style="flex:1;min-width:0"><p class="ellip" style="font-size:13px;font-weight:500">${x.name}</p><p class="tiny num">${fmtMoney(x.price)}</p></div>
+              <div class="stepper">
+                <button aria-label="Quitar uno" onClick=${()=>setLine(x.key,Math.round((x.qty-1)*1000)/1000)}><${Ic} n="minus" s=${13}/></button>
+                <span class="num">${fmtQty(x.qty)}</span>
+                <button aria-label="Agregar uno" onClick=${()=>setLine(x.key,Math.round((x.qty+1)*1000)/1000)}><${Ic} n="plus" s=${13}/></button>
+              </div>
+              <b class="num" style="min-width:64px;text-align:right;font-size:13px">${fmtMoney(x.qty*x.price)}</b>
+            </div>`)}</div>
+          ${cart.length>0&&html`
+            <div class="grid2">
+              <div><label class="lbl">Descuento ($)</label><input type="number" inputmode="decimal" min="0" value=${disc} onInput=${e=>setDisc(e.target.value)} placeholder="0"/></div>
+              <div><label class="lbl">Cliente (opcional)</label><input value=${client} onInput=${e=>setClient(e.target.value)} list="pos-clients" placeholder="Nombre"/>
+                <datalist id="pos-clients">${(db.clients||[]).map(c=>html`<option value=${c.name}/>`)}</datalist></div>
+            </div>
+            <div style="border-top:1px solid var(--line);padding-top:10px">
+              ${dsc>0&&html`<div class="rowx" style="justify-content:space-between"><span class="muted">Subtotal</span><span class="num">${fmtMoney(sub)}</span></div>
+                <div class="rowx" style="justify-content:space-between"><span class="muted">Descuento</span><span class="num">−${fmtMoney(dsc)}</span></div>`}
+              <div class="rowx" style="justify-content:space-between;margin-top:4px"><b>Total</b><b class="num" style="font-size:22px">${fmtMoney(total)}</b></div>
+            </div>`}
+          <button class="btn-p" style="width:100%;justify-content:center;min-height:46px;font-size:15px" disabled=${!cart.length}
+            onClick=${()=>{ setSheet(false); setPay({method:'efectivo',recv:'',split:{efectivo:'',tarjeta:'',transferencia:''}}); }}>Cobrar ${fmtMoney(total)}</button>
+        </div>
+      </div>
+      ${sheet&&html`<div class="sheet-bg" onClick=${()=>setSheet(false)}/>`}
+      <button class="pos-bar btn-p" disabled=${!cart.length} onClick=${()=>setSheet(true)}>${cart.length?`${fmtQty(nItems)} artículo${nItems===1?'':'s'} · Ver y cobrar ${fmtMoney(total)}`:'Toca un producto para empezar'}</button>
+
+      <${Modal} open=${!!pay} onClose=${()=>setPay(null)} title="Cobrar">
+        ${pay&&html`<div class="stack" style="gap:14px">
+          <p class="num" style="font-size:34px;font-weight:700;text-align:center;letter-spacing:-0.02em">${fmtMoney(total)}</p>
+          <div class="seg">${[...Object.entries(PAY),['mixto','Mixto']].map(([k,l])=>html`<button class=${pay.method===k?'on':''} onClick=${()=>setPay({...pay,method:k})}>${l}</button>`)}</div>
+          ${pay.method==='efectivo'&&html`<div>
+            <label class="lbl">Recibido</label>
+            <input class="num" type="number" inputmode="decimal" min="0" value=${pay.recv} onInput=${e=>setPay({...pay,recv:e.target.value})} placeholder=${String(total)} autoFocus
+              style="font-size:20px;font-weight:600;min-height:48px" onKeyDown=${e=>{ if(e.key==='Enter') finish(); }}/>
+            <div class="rowx" style="flex-wrap:wrap;gap:6px;margin-top:8px">
+              <button class="tab-pill" onClick=${()=>setPay({...pay,recv:String(total)})}>Exacto</button>
+              ${bills.map(b=>html`<button class="tab-pill num" onClick=${()=>setPay({...pay,recv:String(b)})}>${fmtMoney(b)}</button>`)}
+            </div></div>`}
+          ${pay.method==='mixto'&&html`<div class="stack" style="gap:8px">${Object.entries(PAY).map(([k,l])=>html`<div class="rowx">
+            <span class="muted" style="width:110px;flex-shrink:0">${l}</span>
+            <input type="number" inputmode="decimal" min="0" value=${pay.split[k]} onInput=${e=>setPay({...pay,split:{...pay.split,[k]:e.target.value}})} placeholder="0"/></div>`)}</div>`}
+          ${(pay.method==='efectivo'||pay.method==='mixto')&&html`<div class="card" style=${{padding:'12px 14px',textAlign:'center',background:pc.falta>0?'var(--bad-soft)':'var(--good-soft)'}}>
+            ${pc.falta>0?html`<p style="color:var(--bad);font-weight:600">Falta ${fmtMoney(pc.falta)}</p>`
+              :html`<p class="muted">Cambio</p><p class="num" style="font-size:26px;font-weight:700;color:var(--good)">${fmtMoney(pc.change||0)}</p>`}
+            ${pay.method==='mixto'&&pc.change>0&&!pc.ok&&html`<p class="tiny" style="color:var(--bad)">Solo se puede dar cambio de lo pagado en efectivo.</p>`}
+          </div>`}
+          <button class="btn-p" style="width:100%;justify-content:center;min-height:46px;font-size:15px" disabled=${!pc.ok} onClick=${finish}>Confirmar venta</button>
+        </div>`}
+      <//>
+
+      <${Modal} open=${!!done} onClose=${()=>setDone(null)} title="Venta registrada">
+        ${done&&html`<div class="stack" style="gap:14px;text-align:center">
+          <div class="empty-ic" style="background:var(--good-soft);color:var(--good);margin:0 auto"><${Ic} n="check" s=${20}/></div>
+          <p class="num" style="font-size:26px;font-weight:700">${fmtMoney(done.total)}</p>
+          ${done.change>0&&html`<div class="card" style="padding:12px;background:var(--good-soft)"><p class="muted">Cambio a entregar</p>
+            <p class="num" style="font-size:30px;font-weight:700;color:var(--good)">${fmtMoney(done.change)}</p></div>`}
+          <${TicketButtons} s=${done} ctx=${{biz,profile,branchName:bn}}/>
+          <button class="btn-p" style="width:100%;justify-content:center;min-height:44px" onClick=${()=>setDone(null)}>Nueva venta</button>
+        </div>`}
+      <//>
+
+      <${Modal} open=${!!free} onClose=${()=>setFree(null)} title="Producto libre">
+        ${free&&html`<div class="stack" style="gap:12px">
+          <div><label class="lbl">Concepto</label><input value=${free.name} onInput=${e=>setFree({...free,name:e.target.value})} placeholder="Ej. Pastel por encargo" autoFocus/></div>
+          <div class="grid2">
+            <div><label class="lbl">Precio</label><input type="number" inputmode="decimal" min="0" value=${free.price} onInput=${e=>setFree({...free,price:e.target.value})} placeholder="0"/></div>
+            <div><label class="lbl">Cantidad</label><input type="number" inputmode="decimal" min="0" value=${free.qty} onInput=${e=>setFree({...free,qty:e.target.value})}/></div>
+          </div>
+          <button class="btn-p" style="justify-content:center" disabled=${free.price===''||!(Number(free.price)>=0)}
+            onClick=${()=>{ add({id:'',name:free.name.trim()||'Producto',price:Number(free.price)||0,cost:0,track:false},Number(free.qty)>0?Number(free.qty):1); setFree(null); }}>Agregar a la venta</button>
+        </div>`}
+      <//>
+    </div>`;
+};
+
+// ── PAGE: Productos e inventario ──
+const PageProducts = ({db,put,com}) => {
+  const prods=db.products||[];
+  const [q,setQ] = useState(''), [cat,setCat] = useState(''), [f,setF] = useState(null), [ent,setEnt] = useState(null);
+  const cats=[...new Set(prods.map(p=>p.cat).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+  const stockOf = p => Number(com.stock[stockKey(com.branch,p.id)])||0;
+  const isLow = p => p.track&&stockOf(p)<=(Number(p.min)||0);
+  const low = prods.filter(p=>p.active!==false&&isLow(p));
+  const ql=q.trim().toLowerCase();
+  const list=prods.filter(p=>(!cat||(cat==='__low'?isLow(p):p.cat===cat))&&(!ql||p.name.toLowerCase().includes(ql)||(p.code||'').toLowerCase().includes(ql))).sort((a,b)=>a.name.localeCompare(b.name));
+  const bn=branchName(com,com.branch);
+  const edit = p => setF({...p,price:String(p.price),cost:p.cost?String(p.cost):'',min:p.min?String(p.min):'',qty:p.track?String(stockOf(p)):'',cat:p.cat||'',code:p.code||''});
+  const dup = f && f.code.trim() && prods.some(p=>p.id!==f.id&&(p.code||'').toLowerCase()===f.code.trim().toLowerCase());
+  const saveF = () => {
+    if(!f.name.trim()||f.price===''||!(Number(f.price)>=0)||dup) return;
+    const it={id:f.id||uid(),name:f.name.trim(),price:Number(f.price)||0,cost:Number(f.cost)||0,cat:f.cat.trim(),code:f.code.trim(),track:!!f.track,min:Number(f.min)||0,active:f.active!==false};
+    put('products',f.id?prods.map(p=>p.id===it.id?it:p):[...prods,it]);
+    if(it.track&&f.qty!==''){ const cur=stockOf(it), want=Number(f.qty)||0; if(want!==cur) com.stockAdd(it.id,Math.round((want-cur)*1000)/1000); }
+    setF(null);
+  };
+  const saveEnt = () => {
+    const n=Number(ent.qty); if(!(n>0)) return;
+    com.stockAdd(ent.p.id,n);
+    const paid=Number(ent.cost)||0;
+    if(ent.asExp&&paid>0) put('txns',[{id:uid(),type:'expense',amount:paid,category:'Mercancía',note:`Entrada: ${fmtQty(n)} × ${ent.p.name}`,date:todayKey(),projectId:''},...db.txns]);
+    act.flash&&act.flash(`Se sumaron ${fmtQty(n)} a ${ent.p.name}.`); setEnt(null);
+  };
+  return html`
+    <div class="page fade-up">
+      <div class="page-header">
+        <div class="col"><h2 class="h1">Productos</h2><p class="muted">${prods.length} producto${prods.length===1?'':'s'}${bn?' · existencias de '+bn:''}</p></div>
+        <button class="btn-p" onClick=${()=>setF({name:'',price:'',cost:'',cat:cat&&cat!=='__low'?cat:'',code:'',track:false,qty:'',min:'',active:true})}><${Ic} n="plus" s=${14} c="var(--on-acc)"/>Producto</button>
+      </div>
+      <${ComErr} com=${com}/>
+      ${low.length>0&&html`<div class="card" style="margin-bottom:14px;border-color:var(--warn)">
+        <p style="font-weight:600;font-size:13px">${low.length} producto${low.length===1?'':'s'} por acabarse</p>
+        <p class="tiny" style="margin-top:2px">${low.slice(0,8).map(p=>`${p.name} (${fmtQty(stockOf(p))})`).join(' · ')}</p></div>`}
+      <input value=${q} onInput=${e=>setQ(e.target.value)} placeholder="Buscar por nombre o código" style="margin-bottom:10px" aria-label="Buscar producto"/>
+      ${(cats.length>0||low.length>0)&&html`<div class="rowx" style="gap:6px;overflow-x:auto;margin-bottom:14px;padding-bottom:2px">
+        ${[['','Todos'],...cats.map(c=>[c,c]),...(low.length?[['__low','Por acabarse']]:[])].map(([v,l])=>html`<button class=${'tab-pill'+(cat===v?' active':'')} style="flex-shrink:0" onClick=${()=>setCat(v)}>${l}</button>`)}</div>`}
+      ${list.length===0 ? html`<${Empty} emo="🏷️" title=${prods.length?'Sin resultados':'Sin productos'} text=${prods.length?'Prueba con otra búsqueda.':'Agrega lo que vendes: nombre y precio. Si quieres, también costo y existencias.'}/>`
+        : html`<div class="card" style="padding:4px 16px">${list.map(p=>{ const mg=p.cost&&p.price?Math.round((p.price-p.cost)/p.price*100):null; return html`
+          <div class="list-row" style=${{cursor:'pointer',opacity:p.active===false?0.5:1}} onClick=${()=>edit(p)}>
+            <div class="chip" style="background:var(--surface-2)"><${Ic} n="box" s=${15}/></div>
+            <div style="flex:1;min-width:0">
+              <p class="ellip" style="font-size:13px;font-weight:600">${p.name}</p>
+              <p class="tiny ellip">${[p.cat,p.code,mg!==null?`Costo ${fmtMoney(p.cost)} · margen ${mg}%`:''].filter(Boolean).join(' · ')||'Sin categoría'}${p.active===false?' · Oculto':''}</p>
+            </div>
+            ${p.track&&html`<span class=${'badge num '+(isLow(p)?'b-warn':'b-mute')}>${fmtQty(stockOf(p))} disp.</span>`}
+            <b class="num" style="min-width:64px;text-align:right">${fmtMoney(p.price)}</b>
+            ${p.track&&html`<button class="btn-g" style="min-height:28px;font-size:12px" onClick=${e=>{ e.stopPropagation(); setEnt({p,qty:'',cost:'',asExp:true}); }}>+ Entrada</button>`}
+          </div>`; })}</div>`}
+
+      <${Modal} open=${!!f} onClose=${()=>setF(null)} title=${f&&f.id?'Editar producto':'Nuevo producto'}>
+        ${f&&html`<div class="stack" style="gap:12px">
+          <div><label class="lbl">Nombre</label><input value=${f.name} onInput=${e=>setF({...f,name:e.target.value})} placeholder="Ej. Concha de vainilla" autoFocus/></div>
+          <div class="grid2">
+            <div><label class="lbl">Precio de venta</label><input type="number" inputmode="decimal" min="0" step="0.01" value=${f.price} onInput=${e=>setF({...f,price:e.target.value})} placeholder="0"/></div>
+            <div><label class="lbl">Costo (opcional)</label><input type="number" inputmode="decimal" min="0" step="0.01" value=${f.cost} onInput=${e=>setF({...f,cost:e.target.value})} placeholder="Para saber tu ganancia"/></div>
+          </div>
+          <div class="grid2">
+            <div><label class="lbl">Categoría</label><input value=${f.cat} onInput=${e=>setF({...f,cat:e.target.value})} list="p-cats" placeholder="Ej. Pan dulce"/>
+              <datalist id="p-cats">${cats.map(c=>html`<option value=${c}/>`)}</datalist></div>
+            <div><label class="lbl">Código de barras (opcional)</label><input value=${f.code} onInput=${e=>setF({...f,code:e.target.value})} placeholder="Escanéalo o escríbelo"/></div>
+          </div>
+          ${dup&&html`<p class="tiny" style="color:var(--bad)">Ese código ya lo tiene otro producto.</p>`}
+          <div class="rowx" style="justify-content:space-between;gap:12px">
+            <div><p style="font-size:13px;font-weight:500">Controlar existencias</p><p class="tiny">Bajan solas con cada venta.</p></div>
+            <${Switch} on=${!!f.track} onChange=${v=>setF({...f,track:v})} label="Controlar existencias"/>
+          </div>
+          ${f.track&&html`<div class="grid2">
+            <div><label class="lbl">Existencias ${bn?'en '+bn:'actuales'}</label><input type="number" inputmode="decimal" value=${f.qty} onInput=${e=>setF({...f,qty:e.target.value})} placeholder="0"/></div>
+            <div><label class="lbl">Avisarme cuando queden</label><input type="number" inputmode="decimal" min="0" value=${f.min} onInput=${e=>setF({...f,min:e.target.value})} placeholder="Ej. 5"/></div>
+          </div>`}
+          ${f.id&&html`<label class="rowx" style="cursor:pointer"><input type="checkbox" style="width:auto" checked=${f.active===false} onChange=${e=>setF({...f,active:!e.target.checked})}/><span class="muted">Ocultar del punto de venta</span></label>`}
+          <${FormActions} isEdit=${!!f.id} label="Guardar producto" what="este producto" detail="Las ventas anteriores no cambian." onSave=${saveF} onDelete=${()=>{ put('products',prods.filter(p=>p.id!==f.id)); setF(null); }}/>
+        </div>`}
+      <//>
+
+      <${Modal} open=${!!ent} onClose=${()=>setEnt(null)} title=${ent?'Entrada de '+ent.p.name:''}>
+        ${ent&&html`<div class="stack" style="gap:12px">
+          <p class="muted">Hay ${fmtQty(stockOf(ent.p))}${bn?' en '+bn:''}. Lo que agregues se suma.</p>
+          <div class="grid2">
+            <div><label class="lbl">Cantidad que llegó</label><input type="number" inputmode="decimal" min="0" value=${ent.qty} onInput=${e=>setEnt({...ent,qty:e.target.value})} autoFocus placeholder="0"/></div>
+            <div><label class="lbl">Cuánto pagaste (opcional)</label><input type="number" inputmode="decimal" min="0" value=${ent.cost} onInput=${e=>setEnt({...ent,cost:e.target.value})}
+              placeholder=${ent.p.cost&&Number(ent.qty)?String(Math.round(ent.p.cost*Number(ent.qty)*100)/100):'0'}/></div>
+          </div>
+          <label class="rowx" style="cursor:pointer"><input type="checkbox" style="width:auto" checked=${ent.asExp} onChange=${e=>setEnt({...ent,asExp:e.target.checked})}/><span class="muted">Registrar lo pagado como gasto en Finanzas</span></label>
+          <button class="btn-p" style="justify-content:center" disabled=${!(Number(ent.qty)>0)} onClick=${saveEnt}>Sumar existencias</button>
+        </div>`}
+      <//>
+    </div>`;
+};
+
+// ── PAGE: Caja (apertura y corte) ──
+const diffTag = d => Math.abs(d)<0.005 ? {t:'Cuadra',c:'var(--good)',bg:'var(--good-soft)'}
+  : d>0 ? {t:'Sobra '+fmtMoney(d),c:'var(--warn)',bg:'var(--warn-soft)'} : {t:'Falta '+fmtMoney(-d),c:'var(--bad)',bg:'var(--bad-soft)'};
+const PageCash = ({db,put,com}) => {
+  const shifts=db.shifts||[], open=com.openShift;
+  const [fund,setFund] = useState(''), [sales,setSales] = useState(null), [close,setClose] = useState(null), [view,setView] = useState(null);
+  useEffect(()=>{
+    if(!open){ setSales(null); return; }
+    let dead=false;
+    salesApi.range(open.day,todayKey(),com.branch).then(l=>{ if(!dead) setSales(l); }).catch(()=>{ if(!dead) setSales([]); });
+    return ()=>{ dead=true; };
+  },[open&&open.id,com.ver]);
+  const byId={}; [...(sales||[]),...com.today.filter(s=>s.branch===com.branch)].forEach(s=>{ byId[s.id]=s; });
+  const mine = open ? Object.values(byId).filter(s=>s.shift===open.id&&s.status==='ok') : [];
+  const t={efectivo:0,tarjeta:0,transferencia:0,total:0,n:0};
+  mine.forEach(s=>{ Object.entries(s.split||{}).forEach(([k,v])=>{ t[k]=(t[k]||0)+(Number(v)||0); }); t.total+=s.total; t.n++; });
+  const expected = open ? Math.round(((Number(open.fund)||0)+t.efectivo)*100)/100 : 0;
+  const doOpen = () => { put('shifts',[{id:uid(),branch:com.branch,day:todayKey(),openedAt:new Date().toISOString(),fund:Number(fund)||0,by:com.email||''},...shifts]); setFund(''); };
+  const doClose = () => {
+    const counted=Math.round((Number(close.counted)||0)*100)/100;
+    const c={...open,closedAt:new Date().toISOString(),counted,expected,totals:t,diff:Math.round((counted-expected)*100)/100,note:(close.note||'').trim(),closedBy:com.email||''};
+    put('shifts',shifts.map(s=>s.id===open.id?c:s)); setClose(null); setView(c);
+  };
+  const hist = shifts.filter(s=>s.branch===com.branch&&s.closedAt).sort((a,b)=>b.closedAt.localeCompare(a.closedAt)).slice(0,40);
+  const bn=branchName(com,com.branch);
+  const Row = ({l,v,b}) => html`<div class="rowx" style="justify-content:space-between;padding:3px 0"><span class=${b?'':'muted'} style=${b?'font-weight:600':''}>${l}</span><span class="num" style=${b?'font-weight:700':''}>${v}</span></div>`;
+  const live = close&&close.counted!=='' ? diffTag(Math.round(((Number(close.counted)||0)-expected)*100)/100) : null;
+  return html`
+    <div class="page fade-up">
+      <div class="page-header"><div class="col"><h2 class="h1">Caja</h2><p class="muted">${bn?bn+' · ':''}Apertura y corte de caja</p></div></div>
+      <${ComErr} com=${com}/>
+      ${!open ? html`<div class="card" style="margin-bottom:16px;max-width:560px">
+          <p class="h3" style="margin-bottom:4px">Abrir caja</p>
+          <p class="tiny" style="margin-bottom:12px">Anota con cuánto efectivo empiezas (el fondo para dar cambio). Al cerrar te digo cuánto debería haber.</p>
+          <div class="rowx" style="gap:8px;flex-wrap:wrap">
+            <input class="num" type="number" inputmode="decimal" min="0" value=${fund} onInput=${e=>setFund(e.target.value)} placeholder="Fondo inicial, ej. 500" style="max-width:220px" onKeyDown=${e=>{ if(e.key==='Enter') doOpen(); }}/>
+            <button class="btn-p" onClick=${doOpen}>Abrir caja</button>
+          </div>
+        </div>`
+      : html`<div class="card" style="margin-bottom:16px">
+          <div class="rowx" style="justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:12px">
+            <div><p class="h3">Caja abierta</p><p class="tiny" style="text-transform:none">Desde ${open.day===todayKey()?'hoy':fmtDate(open.day)} a las ${hhmm(open.openedAt)}${open.by?' · '+open.by:''}</p></div>
+            <button class="btn-p" onClick=${()=>setClose({counted:'',note:''})}>Hacer corte y cerrar</button>
+          </div>
+          ${sales===null ? html`<p class="muted">Cargando ventas…</p>` : html`
+            <div class="kpis" style="margin-bottom:0">
+              ${[['Fondo inicial',open.fund],['Efectivo',t.efectivo],['Tarjeta',t.tarjeta],['Transferencia',t.transferencia]].map(([l,v])=>html`
+                <div style="padding:10px 12px;border:1px solid var(--line);border-radius:10px"><p class="tiny">${l}</p><p class="num" style="font-size:18px;font-weight:600">${fmtMoney(v)}</p></div>`)}
+            </div>
+            <div class="rowx" style="justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">
+              <span class="muted">${t.n} venta${t.n===1?'':'s'} · ${fmtMoney(t.total)} vendido</span>
+              <span>Efectivo que debe haber: <b class="num" style="font-size:16px">${fmtMoney(expected)}</b></span>
+            </div>`}
+        </div>`}
+      <div class="card">
+        <${CardHead} title="Cortes anteriores"/>
+        ${hist.length===0&&html`<p class="muted" style="padding:6px 0">Aquí aparecerán tus cortes de caja.</p>`}
+        ${hist.map(s=>{ const d=diffTag(s.diff||0); return html`<div class="list-row" style="cursor:pointer" onClick=${()=>setView(s)}>
+          <div style="flex:1;min-width:0"><p style="font-size:13px;font-weight:600">${fmtDate(dKey(new Date(s.closedAt)))} · ${hhmm(s.closedAt)}</p>
+            <p class="tiny">${(s.totals||{}).n||0} venta${((s.totals||{}).n||0)===1?'':'s'} · ${fmtMoney((s.totals||{}).total||0)} vendido</p></div>
+          <span class="badge num" style=${{background:d.bg,color:d.c}}>${d.t}</span></div>`; })}
+      </div>
+
+      <${Modal} open=${!!close} onClose=${()=>setClose(null)} title="Corte de caja">
+        ${close&&html`<div class="stack" style="gap:12px">
+          <div class="card" style="padding:10px 14px">
+            <${Row} l="Fondo inicial" v=${fmtMoney(open.fund)}/>
+            <${Row} l="+ Ventas en efectivo" v=${fmtMoney(t.efectivo)}/>
+            <${Row} l="= Debe haber en caja" v=${fmtMoney(expected)} b=${true}/>
+          </div>
+          <div><label class="lbl">Efectivo contado (incluido el fondo)</label>
+            <input class="num" type="number" inputmode="decimal" min="0" value=${close.counted} onInput=${e=>setClose({...close,counted:e.target.value})} autoFocus style="font-size:20px;font-weight:600;min-height:48px"/></div>
+          ${live&&html`<div class="card" style=${{padding:'10px 14px',textAlign:'center',background:live.bg}}><b class="num" style=${{color:live.c}}>${live.t}</b></div>`}
+          <div><label class="lbl">Nota (opcional)</label><input value=${close.note} onInput=${e=>setClose({...close,note:e.target.value})} placeholder="Ej. se pagó al proveedor de harina"/></div>
+          <p class="tiny">Tarjeta ${fmtMoney(t.tarjeta)} · Transferencia ${fmtMoney(t.transferencia)} · ${t.n} ventas</p>
+          <button class="btn-p" style="justify-content:center" disabled=${close.counted===''} onClick=${doClose}>Cerrar caja</button>
+        </div>`}
+      <//>
+
+      <${Modal} open=${!!view} onClose=${()=>setView(null)} title="Corte de caja">
+        ${view&&html`<div class="stack" style="gap:10px">
+          <p class="muted">Abierta ${fmtDate(view.day)} ${hhmm(view.openedAt)} · cerrada ${fmtDate(dKey(new Date(view.closedAt)))} ${hhmm(view.closedAt)}</p>
+          <div class="card" style="padding:10px 14px">
+            <${Row} l="Fondo inicial" v=${fmtMoney(view.fund)}/>
+            <${Row} l="Ventas en efectivo" v=${fmtMoney((view.totals||{}).efectivo||0)}/>
+            <${Row} l="Tarjeta" v=${fmtMoney((view.totals||{}).tarjeta||0)}/>
+            <${Row} l="Transferencia" v=${fmtMoney((view.totals||{}).transferencia||0)}/>
+            <${Row} l=${`Total vendido (${(view.totals||{}).n||0} venta${((view.totals||{}).n||0)===1?'':'s'})`} v=${fmtMoney((view.totals||{}).total||0)} b=${true}/>
+          </div>
+          <div class="card" style="padding:10px 14px">
+            <${Row} l="Debía haber en efectivo" v=${fmtMoney(view.expected)}/>
+            <${Row} l="Se contó" v=${fmtMoney(view.counted)}/>
+            <${Row} l="Diferencia" v=${diffTag(view.diff||0).t} b=${true}/>
+          </div>
+          ${view.note&&html`<p class="tiny">${view.note}</p>`}
+        </div>`}
+      <//>
+    </div>`;
+};
+
+// ── Al crear la cuenta: elegir el tipo de negocio ──
+const Onboard = ({biz,onDone}) => {
+  const [t,setT] = useState(''), [n,setN] = useState(biz||'');
+  const opts = [
+    ['servicios','Servicios','cal','Citas, clientes, anticipos y cotizaciones.','Estéticas, fotógrafos, consultorios, talleres…'],
+    ['comercio','Comercio','cart','Ventas, productos, existencias y corte de caja.','Panaderías, cafeterías, tiendas, ventas desde casa…'],
+  ];
+  return html`<div class="auth-wrap"><div class="auth-card fade-up" style="max-width:540px">
+    <img src="icon.svg" width="40" height="40" alt="" style="border-radius:10px;margin-bottom:14px"/>
+    <p style="font-size:18px;font-weight:600;letter-spacing:-0.02em">¿Qué tipo de negocio tienes?</p>
+    <p class="muted" style="margin:4px 0 18px">Así te muestro solo lo que te sirve. Lo puedes cambiar después en Ajustes.</p>
+    <div class="onb-opts">${opts.map(([k,l,ic,d,ex])=>html`<button class=${'onb-opt'+(t===k?' on':'')} onClick=${()=>setT(k)} aria-pressed=${t===k}>
+      <div class="chip" style="background:var(--surface);width:32px;height:32px;border-radius:9px;margin-bottom:4px"><${Ic} n=${ic} s=${16}/></div>
+      <p style="font-weight:600;font-size:14px">${l}</p><p class="tiny" style="color:var(--ink-2)">${d}</p><p class="tiny">${ex}</p></button>`)}</div>
+    <div style="text-align:left;margin-top:14px"><label class="lbl">Nombre de tu negocio</label><input value=${n} onInput=${e=>setN(e.target.value)} placeholder="Ej. Panadería La Espiga"/></div>
+    <button class="btn-p" style="width:100%;justify-content:center;margin-top:14px" disabled=${!t} onClick=${()=>onDone(t,n)}>Continuar</button>
+  </div></div>`;
+};
+
+const EMPTY = {txns:[],appts:[],projects:[],goals:[],clients:[],docs:[],services:[],recurring:[],products:[],shifts:[]};
 const App = () => {
   const [tab,setTab] = useState('home');
   const [showSet,setShowSet] = useState(false);
   const [biz,setBizS] = useState(()=>SUPA_KEY?'':load('ritual-name',''));
   const [icon,setIconS] = useState(()=>SUPA_KEY?'':load('ritual-icon',''));
   const [profile,setProfileS] = useState(()=>SUPA_KEY?{}:load('ritual-profile',{}));
-  const [db,setDb] = useState(()=>SUPA_KEY?EMPTY:{txns:load('txns',[]),appts:load('appts',[]),projects:load('projects',[]),goals:load('goals',[]),clients:load('clients',[]),docs:load('docs',[]),services:load('services',[]),recurring:load('recurring',[])});
+  const [db,setDb] = useState(()=>SUPA_KEY?EMPTY:{txns:load('txns',[]),appts:load('appts',[]),projects:load('projects',[]),goals:load('goals',[]),clients:load('clients',[]),docs:load('docs',[]),services:load('services',[]),recurring:load('recurring',[]),products:load('products',[]),shifts:load('shifts',[])});
   const [session,setSession] = useState(SUPA_KEY&&sb?undefined:null);   // undefined = revisando sesión
   const [cloud,setCloud] = useState(SUPA_KEY?'cargando':'local');
   const [toast,setToast] = useState(null);
@@ -2108,7 +2853,95 @@ const App = () => {
   const [collab,setCollab] = useState([]);
   const [calTok,setCalTok] = useState('');
   const lastPush = useRef({});
-  APP.plan = plan; APP.members = (PLANS[plan]||PLANS.profesional).feat.includes('team') && profile && profile.teamMode ? members : [];
+  APP.plan = plan; APP.biz = (profile&&profile.bizType)==='comercio' ? 'comercio' : 'servicios';
+  APP.members = APP.biz!=='comercio' && (PLANS[plan]||PLANS.profesional).feat.includes('team') && profile && profile.teamMode ? members : [];
+  // ── Comercio: ventas, existencias y sucursales ──
+  const isC = APP.biz==='comercio';
+  COM.uid = uidNow||null;
+  const branches = isC && planHas('branches') && Array.isArray(profile&&profile.branches) && profile.branches.length ? profile.branches : [{id:'main',name:'Principal'}];
+  const [branchSel,setBranchSel] = useState('main');
+  useEffect(()=>{ setBranchSel(load('ritual-branch-'+(uidNow||'local'),'main')); },[uidNow]);
+  const branch = branches.some(b=>b.id===branchSel) ? branchSel : branches[0].id;
+  const setBranch = v => { setBranchSel(v); save('ritual-branch-'+(uidNow||'local'),v); };
+  const [daily,setDaily] = useState([]);
+  const [todayS,setTodayS] = useState([]);
+  const [stock,setStock] = useState({});
+  const [ver,setVer] = useState(0);
+  const [comErr,setComErr] = useState('');
+  const pendKey = 'ritual-pend-'+(uidNow||'local');
+  const [pend,setPend] = useState([]);
+  useEffect(()=>{ setPend(load(pendKey,[])); },[uidNow]);
+  const pendRef = useRef([]); pendRef.current = pend;
+  const setPendP = fn => setPend(p=>{ const n=fn(p); save(pendKey,n); return n; });
+  const loaded = cloud==='ok'||cloud==='local';
+  const comReady = isC && loaded;
+  const refT = useRef(0);
+  const refreshCom = async () => {
+    try{
+      const t=todayKey();
+      const [d,sl,st]=await Promise.all([salesApi.daily(),salesApi.range(t,t),salesApi.stock()]);
+      const pd=pendRef.current.filter(x=>x.day===t&&!sl.some(y=>y.id===x.id));
+      setDaily(d); setTodayS([...pd,...sl].sort((a,b)=>(b.ts||'').localeCompare(a.ts||''))); setStock(st); setComErr('');
+    }catch(e){ setComErr(comErrText(e)); }
+  };
+  useEffect(()=>{ if(comReady) refreshCom(); else { setDaily([]); setTodayS([]); setStock({}); setComErr(''); } },[comReady,uidNow]);
+  useEffect(()=>{
+    if(!comReady) return;
+    const f=()=>{ if(document.visibilityState==='visible') refreshCom(); };
+    document.addEventListener('visibilitychange',f); const t=setInterval(f,120000);
+    return ()=>{ document.removeEventListener('visibilitychange',f); clearInterval(t); };
+  },[comReady]);
+  // Ventas que no se pudieron subir (sin internet): se guardan en el dispositivo y se reintentan solas.
+  const flushPend = async () => {
+    for(const sv of pendRef.current){
+      try{ await salesApi.save(sv); setPendP(p=>p.filter(x=>x.id!==sv.id)); }
+      catch(e){ setComErr(comErrText(e)); break; }
+    }
+    refreshCom();
+  };
+  useEffect(()=>{
+    if(!pend.length) return;
+    const t=setInterval(flushPend,20000);
+    window.addEventListener('online',flushPend);
+    return ()=>{ clearInterval(t); window.removeEventListener('online',flushPend); };
+  },[pend.length]);
+  const bumpDaily = (sv,sgn) => setDaily(d=>{
+    const i=d.findIndex(r=>r.branch===sv.branch&&r.day===sv.day);
+    const r=i>=0?{...d[i],by_pay:{...d[i].by_pay}}:{branch:sv.branch,day:sv.day,total:0,cost:0,n:0,by_pay:{}};
+    r.total+=sgn*sv.total; r.cost+=sgn*(sv.cost||0); r.n+=sgn;
+    Object.entries(sv.split||{}).forEach(([k,v])=>{ r.by_pay[k]=(r.by_pay[k]||0)+sgn*(Number(v)||0); });
+    return i>=0?d.map((x,j)=>j===i?r:x):[r,...d];
+  });
+  const saveSale = async (sv,prev) => {
+    if(prev&&prev.status==='ok'){ bumpDaily(prev,-1); setStock(st=>{ const n={...st}; localStockMove(n,prev,1); return n; }); }
+    if(sv.status==='ok'){ bumpDaily(sv,1); setStock(st=>{ const n={...st}; localStockMove(n,sv,-1); return n; }); }
+    setTodayS(l=>{ const r=l.filter(x=>x.id!==sv.id); return sv.day===todayKey()?[sv,...r]:r; });
+    try{ await salesApi.save(sv); setPendP(p=>p.filter(x=>x.id!==sv.id)); }
+    catch(e){ setPendP(p=>[...p.filter(x=>x.id!==sv.id),sv]); setComErr(comErrText(e)); }
+    setVer(v=>v+1);
+    clearTimeout(refT.current); refT.current=setTimeout(refreshCom,1500);
+  };
+  const stockAdd = async (pid,d) => {
+    const k=stockKey(branch,pid);
+    setStock(st=>({...st,[k]:(Number(st[k])||0)+d}));
+    try{ await salesApi.stockAdd(branch,pid,d); }catch(e){ flash('No se guardaron las existencias. '+comErrText(e)); refreshCom(); }
+  };
+  const com = {branch,branches,setBranch,daily,today:todayS,stock,ver,err:comErr,email:myEmail,
+    pendIds:new Set(pend.map(x=>x.id)),
+    openShift:(db.shifts||[]).find(x=>x.branch===branch&&!x.closedAt)||null,
+    saveSale,stockAdd,refresh:refreshCom,
+    cancelSale:sv=>saveSale({...sv,status:'cancelada',canceledAt:new Date().toISOString()},sv),
+    restoreSale:sv=>saveSale({...sv,status:'ok'},{...sv,status:'cancelada'})};
+  // Las ventas de cada día entran a Finanzas como un ingreso (solo lectura).
+  const saleTx = isC ? Object.values(daily.reduce((m,r)=>{ const x=m[r.day]||(m[r.day]={id:'sales-'+r.day,type:'income',category:'Ventas',amount:0,date:r.day,n:0,projectId:'',virtual:true}); x.amount+=r.total; x.n+=r.n; return m; },{}))
+      .filter(x=>x.n>0).map(x=>({...x,amount:Math.round(x.amount*100)/100,note:`Ventas del día · ${x.n} venta${x.n===1?'':'s'}`})) : [];
+  const dbv = isC ? {...db,txns:[...saleTx,...db.txns]} : db;
+  act.flash = flash; act.goSales = d => { act.salesDay=d; go('sales'); };
+  // Tipo de negocio: las cuentas que ya tenían datos siguen como Servicios; las nuevas eligen.
+  const hasAny = !!(db.txns.length||db.appts.length||db.clients.length||db.docs.length||db.projects.length||biz);
+  const needType = loaded && !(profile&&profile.bizType);
+  useEffect(()=>{ if(needType&&hasAny) setProfile({...(profile||{}),bizType:'servicios'}); },[needType,hasAny]);
+
 
   // Cada guardado se rastrea: "Guardando…", "Guardado" o "Sin conexión" con reintento.
   const pushCloud = async (k,v) => {
@@ -2135,14 +2968,16 @@ const App = () => {
   },[saving,nFailed]);
   // Eliminar con opción de deshacer: se guarda una foto de los datos antes de borrar.
   const confirmDelete = () => {
-    const fn=conf.fn, snap=dbRef.current;
+    const fn=conf.fn, snap=dbRef.current, c=conf;
     setConf(null); fn();
+    if(c.undo){ flash(c.done||'Listo.',()=>{ c.undo(); flash('Listo, se restauró.'); }); return; }
     flash('Eliminado.',()=>{ const now=dbRef.current; KEYS.forEach(k=>{ if(now[k]!==snap[k]) put(k,snap[k]); }); flash('Listo, se restauró.'); });
   };
   // Gastos fijos: una vez por sesión, cuando ya cargaron los datos.
   useEffect(()=>{ const k=(uidNow||'local')+(cloud); if((cloud==='ok'||cloud==='local')&&recRan.current!==k){ recRan.current=k; runRecurring(db,put); } },[cloud,uidNow]);
-  const exportBackup = () => {
-    const data={app:'ritual.',version:1,exportedAt:new Date().toISOString(),biz,icon,profile,data:db};
+  const exportBackup = async () => {
+    let sales; if(APP.biz==='comercio'){ try{ sales=await salesApi.range('2000-01-01','2999-12-31'); }catch(e){} }
+    const data={app:'ritual.',version:1,exportedAt:new Date().toISOString(),biz,icon,profile,data:db,sales};
     const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,1)],{type:'application/json'}));
     a.download=`ritual-respaldo-${todayKey()}.json`; document.body.appendChild(a); a.click(); a.remove();
   };
@@ -2154,10 +2989,11 @@ const App = () => {
       flash('Respaldo restaurado.');
     },`Reemplaza tus datos actuales por los del ${obj.exportedAt?fmtLong(obj.exportedAt.slice(0,10)):'respaldo'}.`);
   };
-  const saveState = !SUPA_KEY ? {t:'Guardado en este navegador',c:'var(--ink-3)'}
+  const saveState = pend.length ? {t:`${pend.length} venta${pend.length===1?'':'s'} sin subir · Reintentar`,c:'var(--warn)',click:flushPend}
+    : !SUPA_KEY ? {t:'Guardado en este navegador',c:'var(--ink-3)'}
     : nFailed ? {t:'Sin conexión · Reintentar',c:'var(--bad)',click:retry}
     : saving ? {t:'Guardando…',c:'var(--warn)'} : {t:'Guardado',c:'var(--good)'};
-  const put = (k,v) => { setDb(d=>({...d,[k]:v})); if(SUPA_KEY) pushCloud(k,v); else save(k,v); };
+  const put = (k,v) => { if(k==='txns'&&Array.isArray(v)) v=v.filter(t=>!t.virtual); setDb(d=>({...d,[k]:v})); if(SUPA_KEY) pushCloud(k,v); else save(k,v); };
   const setBiz = v => { setBizS(v); if(SUPA_KEY) pushCloud('name',v); else save('ritual-name',v); };
   const setIcon = v => { setIconS(v); if(SUPA_KEY) pushCloud('icon',v); else save('ritual-icon',v); };
   const setProfile = v => { setProfileS(v); if(SUPA_KEY) pushCloud('profile',v); else save('ritual-profile',v); };
@@ -2308,8 +3144,14 @@ const App = () => {
       ${toast&&html`<div class="toast">${toast.msg}</div>`}
     </div>`;
 
-  const pages = {home:PageHome,finance:PageFinance,appts:PageAppts,clients:PageClients,docs:PageDocs,services:PageServices,projects:PageProjects,cal:PageCalendar};
-  const Page  = pages[tab]||PageHome;
+  if(needType&&!hasAny) return html`<${Onboard} biz=${biz} onDone=${(t,n)=>{ if(n.trim()) setBiz(n.trim()); setProfile({...(profile||{}),bizType:t}); setTab('home'); }}/>`;
+
+  const fabItems = isC
+    ? [['cart','Vender',()=>go('pos')],['receipt','Registrar venta',()=>act.quickSale()],['up','Otro ingreso',()=>act.newTxn('income')],['down','Gasto',()=>act.newTxn('expense')],['cam','Gasto con foto',()=>act.scanExpense()],['doc','Cotización',()=>act.newDoc('cot')],['doc','Nota de venta',()=>act.newDoc('nv')]].filter(([,l])=>l!=='Vender'||planOf().tabs.includes('pos'))
+    : [['cal','Nueva cita',()=>act.newAppt()],['up','Ingreso',()=>act.newTxn('income')],['down','Gasto',()=>act.newTxn('expense')],['cam','Gasto con foto',()=>act.scanExpense()],['doc','Cotización',()=>act.newDoc('cot')],['doc','Nota de venta',()=>act.newDoc('nv')]];
+  const pages = {pos:PagePos,sales:PageSales,products:PageProducts,cash:PageCash,home:PageHome,finance:PageFinance,appts:PageAppts,clients:PageClients,docs:PageDocs,services:PageServices,projects:PageProjects,cal:PageCalendar};
+  const tabOk = planOf().tabs.includes(tab) ? tab : 'home';
+  const Page  = pages[tabOk]||PageHome;
 
   return html`
     <div style="min-height:100vh">
@@ -2321,10 +3163,11 @@ const App = () => {
             ${biz&&html`<p class="tiny" style="font-size:11px;line-height:1.2">ritual.</p>`}
           </div>
         </div>
+        ${isC&&branches.length>1&&html`<select value=${branch} onChange=${e=>setBranch(e.target.value)} aria-label="Sucursal de este dispositivo" style="margin:10px 6px 0;width:auto;font-size:12px;min-height:32px">${branches.map(b=>html`<option value=${b.id}>${b.name}</option>`)}</select>`}
         <p class="side-label">Negocio</p>
         <div style="display:flex;flex-direction:column;gap:2px;flex:1">
           ${TABS.filter(t=>planOf().tabs.includes(t.id)).map(t=>html`
-            <button class=${'nav-item'+(tab===t.id?' active':'')} onClick=${()=>go(t.id)}>
+            <button class=${'nav-item'+(tabOk===t.id?' active':'')} onClick=${()=>go(t.id)}>
               <${Ic} n=${t.icon} s=${16}/>${t.label}
             </button>
           `)}
@@ -2340,12 +3183,12 @@ const App = () => {
       </nav>
 
       <main class="main-content">
-        <${Page} key=${tab} db=${db} put=${put} setTab=${go} biz=${biz} icon=${icon} profile=${profile} setProfile=${setProfile} openSettings=${()=>setShowSet(true)}/>
+        <${Page} key=${tabOk} db=${dbv} com=${com} put=${put} setTab=${go} biz=${biz} icon=${icon} profile=${profile} setProfile=${setProfile} openSettings=${()=>setShowSet(true)}/>
       </main>
 
       <header class="topbar">
         <button class="icon-btn" aria-label="Abrir menú" onClick=${()=>setMenu(true)}><${Ic} n="menu" s=${22} c="var(--ink)"/></button>
-        <span class="logo-word ellip" style="flex:1;text-align:center">${(TABS.find(t=>t.id===tab)||{}).label||'ritual.'}</span>
+        <span class="logo-word ellip" style="flex:1;text-align:center">${(TABS.find(t=>t.id===tabOk)||{}).label||'ritual.'}</span>
         <button class="icon-btn" aria-label="Ajustes" onClick=${()=>setShowSet(true)}><${Ic} n="settings" s=${20} c="var(--ink)"/></button>
       </header>
       ${menu&&html`<div class="drawer-bg" onClick=${()=>setMenu(false)}/>`}
@@ -2360,7 +3203,7 @@ const App = () => {
               <p class="muted" style="margin-bottom:18px">${conf.detail?conf.detail+' ':''}Podrás deshacerlo durante unos segundos.</p>
               <div style="display:flex;gap:8px">
                 <button class="btn-g" style="flex:1;justify-content:center" onClick=${()=>setConf(null)}>Cancelar</button>
-                <button class="btn-d" style="flex:1" onClick=${confirmDelete}>Sí, eliminar</button>
+                <button class="btn-d" style="flex:1" onClick=${confirmDelete}>${conf.btn||'Sí, eliminar'}</button>
               </div>
             </div>
           </div>
@@ -2368,11 +3211,12 @@ const App = () => {
       <${ApptForms} db=${db} put=${put} setTab=${setTab}/>
       <${TxnForm} db=${db} put=${put}/>
       <${DocForm} db=${db} put=${put} biz=${biz} profile=${profile}/>
+      ${isC&&html`<${QuickSale} db=${db} com=${com}/>`}
 
       ${fab&&html`<div style="position:fixed;inset:0;z-index:39" onClick=${()=>setFab(false)}/>`}
-      <div class="fab-wrap">
+      <div class="fab-wrap" style=${isC&&tabOk==='pos'?'display:none':''}>
         ${fab&&html`<div class="fab-menu fade-up">
-          ${[['cal','Nueva cita',()=>act.newAppt()],['up','Ingreso',()=>act.newTxn('income')],['down','Gasto',()=>act.newTxn('expense')],['cam','Gasto con foto',()=>act.scanExpense()],['doc','Cotización',()=>act.newDoc('cot')],['doc','Nota de venta',()=>act.newDoc('nv')]].filter(FAB_OK).map(([ic,l,fn])=>html`
+          ${fabItems.filter(FAB_OK).map(([ic,l,fn])=>html`
             <button class="nav-item" onClick=${()=>{setFab(false);fn();}}><${Ic} n=${ic} s=${15}/>${l}</button>`)}
         </div>`}
         <button class="fab" aria-label="Agregar" onClick=${()=>setFab(!fab)} style=${{transform:fab?'rotate(45deg)':'none'}}><${Ic} n="plus" s=${22} c="var(--on-acc)" sw=${2.2}/></button>
