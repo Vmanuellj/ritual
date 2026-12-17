@@ -4,9 +4,9 @@
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>ritual.</title>
-  <link rel="icon" type="image/svg+xml" href="icon.svg"/>
-  <link rel="apple-touch-icon" href="icon-180.png"/>
-  <link rel="manifest" href="manifest.json"/>
+  <link rel="icon" type="image/svg+xml" href="icon.svg?v=2"/>
+  <link rel="apple-touch-icon" href="icon-180.png?v=2"/>
+  <link rel="manifest" href="manifest.json?v=2"/>
   <meta name="theme-color" content="#0B0B0D"/>
   <meta name="apple-mobile-web-app-capable" content="yes"/>
   <meta name="mobile-web-app-capable" content="yes"/>
@@ -301,7 +301,336 @@
       .cart-extra{display:none;}
       .cart-extra.show{display:grid;}
     }
+
+    /* ═══ Inicio v2 ═══ */
+    .sec-l{font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-3);margin:6px 2px 10px;}
+    .kpis.k3{grid-template-columns:repeat(3,1fr);}
+    .kpi{display:flex;flex-direction:column;gap:6px;}
+    .kpi-l{font-size:13px;font-weight:500;color:var(--ink-2);}
+    .kpi-v{font-size:30px;font-weight:600;letter-spacing:-0.03em;line-height:1.1;}
+    .kpi-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+    .mo-split{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:12px 0;border-top:1px solid var(--line);}
+    .mo-split b{font-size:16px;}
+    .goal{padding-top:12px;border-top:1px solid var(--line);}
+    .link-btn{background:none;border:0;padding:0;cursor:pointer;font:inherit;font-size:13px;font-weight:600;color:var(--ink-2);}
+    .link-btn:hover{color:var(--ink);}
+    .todo{padding:6px!important;}
+    .todo-row{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;border:0;background:transparent;border-radius:12px;cursor:pointer;color:var(--ink);font:inherit;}
+    .todo-row:hover:not(:disabled){background:rgb(var(--acc) / 0.05);}
+    .todo-row:disabled{cursor:default;}
+    .todo-ic{width:34px;height:34px;border-radius:10px;background:rgb(var(--acc) / 0.06);}
+    .todo-ic.warn{background:var(--warn-soft);color:var(--warn);}
+    .todo-ic.warn svg{stroke:var(--warn);}
+    .home2 .cols2{grid-template-columns:1fr 1.3fr;}
+    @media(max-width:980px){.home2 .cols2{grid-template-columns:1fr;}}
+    @media(max-width:767px){.kpis.k3{grid-template-columns:1fr 1fr;}.kpis.k3>.card:first-child{grid-column:1/-1;}.kpi-v{font-size:26px;}}
   </style>
+<style id="estilo-ritual">
+/* Estilo: reel + vidrio + colores de marca + animaciones */
+/* ═══ Estilo "estudio" (referencia del reel) · prueba ═══ */
+:root{
+  color-scheme:dark;
+  --bg:#0F0F0E; --side:#0F0F0E; --surface:#1A1A19; --surface-2:#222220; --line:#2A2A28; --edge:#2A2A28;
+  --ink:#F2F2EE; --ink-2:#A3A39C; --ink-3:#6F6F69;
+  --pink:#F2F2EE; --pink-deep:#F2F2EE; --pink-soft:rgba(255,255,255,0.07); --g1:#F2F2EE; --g2:#F2F2EE; --on-acc:#111110;
+  --pill:#F2F2EE; --pill-ink:#111110; --sel:#222220; --glass:26 26 25; --acc:255 255 255; --sh:0 0 0;
+  --c-inc:#F2F2EE; --c-exp:#5A5A55;
+  --violet:#A3A39C; --violet-soft:rgba(255,255,255,0.07); --violet-ink:#F2F2EE; --violet-bar:rgba(255,255,255,0.25);
+  --good:#7BD88F; --good-soft:rgba(123,216,143,0.14);
+  --grain-op:0; --glow-a:transparent; --glow-b:transparent; --sheen:transparent; --edge-hi:transparent;
+  --btn-bg:#F2F2EE; --btn-glow:none; --shadow:none;
+  --feat-bg:#F2F2EE; --feat-ink:#111110; --feat-mute:#6B6B66;
+}
+:root[data-theme="rosa"]{
+  color-scheme:light;
+  --bg:#E5E6E1; --side:#E5E6E1; --surface:#F3F3F0; --surface-2:#EBECE8; --line:#DCDDD7; --edge:#DCDDD7;
+  --ink:#111110; --ink-2:#5F605A; --ink-3:#8D8E87;
+  --pink:#111110; --pink-deep:#111110; --pink-soft:rgba(0,0,0,0.05); --g1:#111110; --g2:#111110; --on-acc:#F3F3F0;
+  --pill:#111110; --pill-ink:#F3F3F0; --sel:#EBECE8; --glass:243 243 240; --acc:0 0 0; --sh:0 0 0;
+  --c-inc:#111110; --c-exp:#A9AAA3;
+  --violet:#5F605A; --violet-soft:#EBECE8; --violet-ink:#111110; --violet-bar:rgba(0,0,0,0.25);
+  --good:#2F7D3F; --good-soft:#DDEFD9; --bad:#C2413A; --bad-soft:#F6E1DE; --warn:#946200; --warn-soft:#F5EACB;
+  --scrim:rgba(17,17,16,0.3); --mute:#EBECE8;
+  --grain-op:0; --glow-a:transparent; --glow-b:transparent; --sheen:transparent; --edge-hi:transparent;
+  --btn-bg:#111110; --btn-glow:none; --shadow:none; --pop:0 20px 50px rgba(17,17,16,0.18);
+  --feat-bg:#111110; --feat-ink:#F3F3F0; --feat-mute:#9A9B94;
+}
+body{font-feature-settings:'cv11','ss01';letter-spacing:-0.005em;}
+.card{border:0;border-radius:20px;padding:18px 20px;background:var(--surface);}
+.h1{font-size:30px;font-weight:500;letter-spacing:-0.035em;}
+.page-header .muted{font-size:13px;}
+.btn-p,.btn-g,.btn-d{border-radius:999px!important;padding-left:16px;padding-right:16px;}
+.btn-p{background:var(--btn-bg);color:var(--on-acc);}
+.btn-g{background:var(--surface);border-color:transparent;}
+.btn-g:hover{background:var(--surface-2);}
+input,textarea,select{border-radius:12px;border-color:transparent;background:var(--surface);}
+.modal-box input,.modal-box textarea,.modal-box select{background:var(--surface-2);}
+.tab-pill{border-radius:999px;border-color:transparent;background:transparent;}
+.tab-pill.active{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgb(0 0 0 / .08);}
+.seg{border-radius:999px;background:var(--surface);border-color:transparent;}
+.seg button{border-radius:999px;}
+.seg button.on{background:var(--surface-2);color:var(--ink);box-shadow:0 1px 2px rgb(0 0 0 / .1);}
+.switch.on{background:var(--ink);}
+.switch.on::after{background:var(--bg);}
+.badge{border-radius:999px;}
+.fab{background:var(--btn-bg);border-radius:999px;}
+.toast{border-radius:999px;padding:10px 16px;}
+.modal-box{border-radius:24px!important;border:0!important;background:var(--bg)!important;}
+.qty-badge{background:var(--ink);color:var(--bg);}
+.prod-btn{border:0;border-radius:18px;background:var(--surface);}
+.prod-img{border-radius:14px 14px 0 0;}
+.cal-day.today .cal-num{background:var(--ink);color:var(--bg);box-shadow:none;}
+/* Tarjeta destacada: la primera de cada fila de indicadores */
+.home2 .kpis>.card:first-child{background:var(--feat-bg);color:var(--feat-ink);}
+.home2 .kpis>.card:first-child .muted,.home2 .kpis>.card:first-child .tiny,.home2 .kpis>.card:first-child p:not(.num){color:var(--feat-mute)!important;}
+.home2 .kpis>.card:first-child .num{color:var(--feat-ink);}
+.home2 .kpis>.card:first-child .chip{background:rgb(255 255 255 / .1)!important;}
+
+/* Menú arriba, en píldora (computadora) */
+@media(min-width:768px){
+  .sidebar{top:14px;left:20px;right:20px;bottom:auto;width:auto;height:52px;flex-direction:row;align-items:center;gap:10px;padding:0;background:transparent;border:0;}
+  .sidebar .side-label,.sidebar>p.tiny{display:none;}
+  .sidebar>div:first-child{padding:0 6px 0 0!important;flex-shrink:0;}
+  .sidebar>div:first-child img{border-radius:50%!important;width:34px;height:34px;}
+  .sidebar>div:nth-child(3){flex-direction:row!important;flex:0 1 auto!important;margin:0 auto;background:var(--surface);border-radius:999px;padding:5px;gap:2px!important;overflow-x:auto;scrollbar-width:none;}
+  .sidebar .nav-item{width:auto;height:38px;border-radius:999px;padding:0 14px;white-space:nowrap;gap:7px;}
+  .sidebar .nav-item:hover{background:var(--surface-2);}
+  .sidebar .nav-item.active{background:var(--ink);color:var(--bg);box-shadow:none;}
+  .sidebar .nav-item.active svg{stroke:var(--bg);}
+  .sidebar>button:not(.nav-item){flex-shrink:0;white-space:nowrap;background:var(--surface)!important;border-radius:999px!important;height:42px;padding:0 14px!important;margin-right:50px;max-width:200px;overflow:hidden;}
+  .sidebar>button.nav-item:last-child{width:42px;height:42px;padding:0;justify-content:center;background:var(--surface);font-size:0;gap:0;flex-shrink:0;}
+  .sidebar>select{margin:0!important;border-radius:999px;height:38px;}
+  .main-content{margin:0 auto!important;max-width:1280px;padding-top:70px;}
+  .page{padding:26px 28px 0;}
+}
+@media(min-width:768px) and (max-width:1240px){
+  .sidebar>div:nth-child(3) .nav-item{font-size:0;gap:0;padding:0 11px;}
+  .sidebar>div:nth-child(3) .nav-item.active{font-size:13px;gap:7px;padding:0 14px;}
+  .sidebar>button:not(.nav-item){font-size:0!important;gap:0!important;padding:0 14px!important;}
+}
+/* Cambio de tema con círculo */
+::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal;}
+.theme-flip{position:fixed;top:19px;right:70px;z-index:31;width:42px;height:42px;border-radius:999px;border:0;background:var(--surface);color:var(--ink);cursor:pointer;display:flex;align-items:center;justify-content:center;}
+@media(max-width:767px){.theme-flip{top:calc(7px + env(safe-area-inset-top,0px));right:48px;width:38px;height:38px;background:transparent;}}
+
+/* ═══ Glass + reglas de color ═══
+   Azul  #0067FF = solo ACCIONES (Cobrar, +, botón principal, interruptor encendido, cantidad en carrito)
+   Lima  #C8F25A = solo DINERO QUE ENTRA / POSITIVO (Pagado, ▲, metas y avances)
+   Negro/blanco  = dónde estás (menú, pestañas, hoy) y datos */
+:root{
+  --blue:#0067FF; --lime:#C8F25A;
+  --pink-deep:var(--ink); --pink:var(--ink); --g1:var(--ink); --g2:var(--ink);
+  --btn-bg:#0067FF; --on-acc:#FFFFFF;
+  --c-inc:var(--ink); --c-exp:rgba(255,255,255,.28);
+  --good:#C8F25A; --good-soft:rgba(200,242,90,.16);
+  --bg:#0A0B0C;
+  --gl-bg:rgba(30,32,34,.52); --gl-bg-2:rgba(255,255,255,.06); --gl-line:rgba(255,255,255,.09); --gl-hi:rgba(255,255,255,.10);
+  --gl-shadow:0 10px 40px rgba(0,0,0,.35);
+  --blob-a:rgba(0,103,255,.30); --blob-b:rgba(200,242,90,.11); --blob-c:rgba(255,255,255,.05);
+  --grain-op:.07; --grain-inv:0;
+  --feat-bg:rgba(245,245,242,.92); --feat-ink:#0A0B0C; --feat-mute:#55565A;
+}
+:root[data-theme="rosa"]{
+  --bg:#E3E4DF;
+  --c-exp:rgba(17,17,16,.18);
+  --good:#3F6A00; --good-soft:#C8F25A;
+  --gl-bg:rgba(255,255,255,.55); --gl-bg-2:rgba(255,255,255,.45); --gl-line:rgba(255,255,255,.75); --gl-hi:rgba(255,255,255,.9);
+  --gl-shadow:0 10px 36px rgba(30,35,40,.08);
+  --blob-a:rgba(0,103,255,.22); --blob-b:rgba(200,242,90,.45); --blob-c:rgba(255,255,255,.8);
+  --grain-op:.06; --grain-inv:1;
+  --feat-bg:rgba(17,17,16,.88); --feat-ink:#F3F3F0; --feat-mute:#A5A69F;
+}
+/* Fondo con textura: manchas suaves + grano (lo que hace que el vidrio se note) */
+body{background:
+  radial-gradient(900px 620px at 8% 0%, var(--blob-a), transparent 60%),
+  radial-gradient(800px 600px at 100% 100%, var(--blob-b), transparent 60%),
+  radial-gradient(700px 500px at 70% 20%, var(--blob-c), transparent 65%),
+  var(--bg)!important;background-attachment:fixed!important;}
+body::after{display:block!important;opacity:var(--grain-op)!important;}
+
+/* Vidrio */
+.card,.prod-btn,.sidebar>div:nth-child(3),.sidebar>button,.theme-flip,.btn-g,.seg,.fab-menu,.pos-cart{
+  background:var(--gl-bg)!important;
+  backdrop-filter:blur(22px) saturate(170%);-webkit-backdrop-filter:blur(22px) saturate(170%);
+  border:1px solid var(--gl-line)!important;
+  box-shadow:inset 0 1px 0 var(--gl-hi),var(--gl-shadow)!important;}
+.btn-g,.seg,.sidebar>button,.theme-flip{box-shadow:inset 0 1px 0 var(--gl-hi)!important;}
+.modal-box{background:var(--gl-bg)!important;backdrop-filter:blur(30px) saturate(170%);-webkit-backdrop-filter:blur(30px) saturate(170%);border:1px solid var(--gl-line)!important;}
+:root[data-theme="rosa"] .modal-box{background:rgba(255,255,255,.78)!important;}
+:root:not([data-theme="rosa"]) .modal-box{background:rgba(22,24,26,.82)!important;}
+.modal-bg{backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);}
+input,textarea,select{background:var(--gl-bg-2)!important;border:1px solid var(--gl-line)!important;}
+.modal-box input,.modal-box textarea,.modal-box select{background:var(--gl-bg-2)!important;}
+.prod-btn:hover{box-shadow:inset 0 1px 0 var(--gl-hi),0 0 0 2px var(--ink)!important;}
+
+/* Tarjeta destacada: vidrio oscuro (claro) / vidrio claro (oscuro), sin azul */
+.home2 .kpis>.card:first-child{background:var(--feat-bg)!important;color:var(--feat-ink);border-color:transparent!important;}
+.home2 .kpis>.card:first-child .chip{background:rgba(127,127,127,.18)!important;}
+.home2 .kpis>.card:first-child svg{stroke:var(--feat-ink)!important;}
+/* Iconos de indicadores neutros (antes cada uno de un color) */
+.kpis .chip,.chip.kpi-ic{background:var(--gl-bg-2)!important;border:1px solid var(--gl-line);}
+.kpis .chip svg{stroke:var(--ink-2)!important;}
+
+/* AZUL: solo acciones */
+.btn-p{background:var(--blue)!important;color:#fff!important;border-color:transparent!important;box-shadow:0 6px 18px rgba(0,103,255,.28)!important;}
+.btn-p:hover{background:#0052CC!important;}
+.btn-p svg{stroke:#fff!important;}
+.fab{background:var(--blue)!important;box-shadow:0 10px 28px rgba(0,103,255,.4)!important;}
+.fab svg{stroke:#fff!important;}
+.switch.on{background:var(--blue)!important;} .switch.on::after{background:#fff!important;}
+.qty-badge{background:var(--blue)!important;color:#fff!important;}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px;}
+
+/* NEGRO/BLANCO: dónde estás */
+.sidebar .nav-item.active,.tab-pill.active,.seg button.on{background:var(--ink)!important;color:var(--bg)!important;box-shadow:none!important;}
+.sidebar .nav-item.active svg{stroke:var(--bg)!important;}
+.tab-pill{background:transparent;}
+.cal-day.today .cal-num{background:var(--ink)!important;color:var(--bg)!important;}
+.check-box.done{background:var(--ink)!important;border-color:var(--ink)!important;}
+.card .h3+button{color:var(--ink-2)!important;font-weight:600;}
+.card .h3+button:hover{color:var(--ink)!important;}
+
+/* LIMA: solo positivo / dinero que entra */
+.b-good{background:var(--lime)!important;color:#111110!important;}
+.prog-fill{background:var(--lime)!important;box-shadow:none!important;}
+:root[data-theme="rosa"] .prog-track{background:rgba(17,17,16,.08)!important;}
+::selection{background:var(--lime);color:#111110;}
+/* Paneles que flotan sobre contenido (carrito en celular, menú lateral): vidrio más opaco para que se lea */
+@media(max-width:767px){
+  .pos-cart,.sidebar{background:rgba(20,22,24,.86)!important;backdrop-filter:blur(26px) saturate(170%);-webkit-backdrop-filter:blur(26px) saturate(170%);}
+  :root[data-theme="rosa"] .pos-cart,:root[data-theme="rosa"] .sidebar{background:rgba(250,250,248,.86)!important;}
+  .topbar{background:rgba(127,127,127,.08)!important;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-bottom:1px solid var(--gl-line)!important;}
+}
+
+/* Arreglos de la revisión */
+.rowx[style*="var(--pill)"]{background:var(--gl-bg)!important;border:1px solid var(--gl-line)!important;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);color:var(--ink);}
+.rowx[style*="var(--pill)"] .icon-btn{color:var(--ink-2);}
+body:has(.modal-bg) .theme-flip,body:has(.sidebar.open) .theme-flip{opacity:0;pointer-events:none;}
+.theme-flip{transition:opacity .2s;}
+
+/* ═══ Animaciones ═══ */
+:root{--spring:cubic-bezier(.32,1.25,.5,1);--out:cubic-bezier(.2,.8,.2,1);}
+/* 1) Cambio de sección: la página entra y sus bloques suben en cascada */
+@keyframes pageIn{from{opacity:0;transform:translateY(10px);}to{opacity:1;transform:none;}}
+@keyframes fadeIn{from{opacity:0;}to{opacity:1;}}
+.page{animation:fadeIn .25s ease backwards;}
+.page>*{animation:pageIn .42s var(--out) backwards;}
+.page>*:nth-child(2){animation-delay:.04s}.page>*:nth-child(3){animation-delay:.08s}.page>*:nth-child(4){animation-delay:.12s}
+.page>*:nth-child(5){animation-delay:.16s}.page>*:nth-child(6){animation-delay:.2s}.page>*:nth-child(n+7){animation-delay:.24s}
+.kpis>*{animation:pageIn .45s var(--out) backwards;}
+.kpis>*:nth-child(2){animation-delay:.12s}.kpis>*:nth-child(3){animation-delay:.16s}.kpis>*:nth-child(4){animation-delay:.2s}
+/* 2) Barra deslizante en menú, pestañas y selectores */
+.has-ind{position:relative!important;isolation:isolate;}
+.has-ind>.slide-ind{position:absolute;left:0;top:0;z-index:-1;border-radius:999px;background:var(--ink);pointer-events:none;
+  transition:transform .42s var(--spring),width .42s var(--spring),height .42s var(--spring),opacity .2s;}
+.has-ind>.slide-ind.no-anim{transition:none;}
+.set-tabs.has-ind>.slide-ind{border-radius:10px;}
+.has-ind>.nav-item.active,.has-ind>button.on,.has-ind>.tab-pill.active{background:transparent!important;box-shadow:none!important;}
+.has-ind>.nav-item,.has-ind>button,.has-ind>.tab-pill{transition:color .25s ease;}
+.set-tabs .nav-item.active{color:var(--bg)!important;} .set-tabs .nav-item.active svg{stroke:var(--bg)!important;}
+/* 3) Abrir ventanas, menús y opciones */
+@keyframes bgIn{from{opacity:0;}to{opacity:1;}}
+@keyframes boxIn{from{opacity:0;transform:translateY(18px) scale(.96);}to{opacity:1;transform:none;}}
+@keyframes sheetIn{from{transform:translateY(100%);}to{transform:none;}}
+@keyframes popIn{from{opacity:0;transform:translateY(10px) scale(.9);}to{opacity:1;transform:none;}}
+@keyframes growIn{from{opacity:0;transform:translateY(-6px);clip-path:inset(0 0 100% 0 round 12px);}to{opacity:1;transform:none;clip-path:inset(0 0 0 0 round 12px);}}
+.modal-bg{animation:bgIn .22s ease both;}
+.modal-box{animation:boxIn .36s var(--spring) both!important;}
+@media(max-width:767px){.modal-box{animation:sheetIn .38s var(--out) both!important;}}
+.fab-menu{transform-origin:bottom right;animation:popIn .3s var(--spring) both!important;}
+.fab-menu>*{animation:pageIn .3s var(--out) backwards;}
+.fab-menu>*:nth-child(2){animation-delay:.03s}.fab-menu>*:nth-child(3){animation-delay:.06s}.fab-menu>*:nth-child(4){animation-delay:.09s}.fab-menu>*:nth-child(5){animation-delay:.12s}
+.fab svg{transition:transform .3s var(--spring);}
+.cart-extra.show{animation:growIn .32s var(--out) both;}
+.toast{animation:popIn .32s var(--spring) both;}
+.sidebar{transition:transform .38s var(--out)!important;}
+.drawer-bg{animation:bgIn .25s ease both!important;}
+/* Cierre (copias que se desvanecen) */
+.anim-out{pointer-events:none!important;}
+.anim-out.modal-bg{animation:bgOut .2s ease forwards!important;}
+.anim-out .modal-box{animation:boxOut .2s ease-in forwards!important;}
+@media(max-width:767px){.anim-out .modal-box{animation:sheetOut .24s ease-in forwards!important;}}
+.anim-out.fab-menu{animation:boxOut .16s ease-in forwards!important;}
+.anim-out.drawer-bg{animation:bgOut .25s ease forwards!important;}
+@keyframes bgOut{to{opacity:0;}} @keyframes boxOut{to{opacity:0;transform:translateY(12px) scale(.96);}} @keyframes sheetOut{to{transform:translateY(100%);}}
+/* Detalles al tocar */
+.card.click,.prod-btn,.list-row{transition:transform .25s var(--spring),box-shadow .25s ease;}
+.card.click:hover{transform:translateY(-2px);}
+.prod-btn:active,.btn-p:active,.btn-g:active,.fab:active{transform:scale(.96)!important;}
+.btn-p,.btn-g,.fab,.prod-btn{transition:transform .2s var(--spring),background .2s,box-shadow .2s;}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important;}}
+
+/* El carrito fijo no debe quedar dentro de un bloque animado */
+.page>.pos-page,.pos-page{animation:fadeIn .3s ease backwards!important;}
+
+</style>
+<script>
+(function(){
+  const moon='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
+  const sun='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+  function paint(b){ b.innerHTML = document.documentElement.dataset.theme==='rosa' ? moon : sun; }
+  window.addEventListener('load',()=>{
+    const b=document.createElement('button'); b.className='theme-flip'; b.setAttribute('aria-label','Cambiar tema'); paint(b); document.body.appendChild(b);
+    b.onclick=e=>{
+      const next=document.documentElement.dataset.theme==='rosa'?'dark':'rosa';
+      const apply=()=>{ document.documentElement.dataset.theme=next; try{localStorage.setItem('ritual-theme',next);}catch(_){} paint(b); };
+      if(!document.startViewTransition){ apply(); return; }
+      const x=e.clientX, y=e.clientY, r=Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y));
+      document.startViewTransition(apply).ready.then(()=>{
+        document.documentElement.animate({clipPath:[`circle(0px at ${x}px ${y}px)`,`circle(${r}px at ${x}px ${y}px)`]},{duration:650,easing:'cubic-bezier(.65,0,.35,1)',pseudoElement:'::view-transition-new(root)'});
+      });
+    };
+  });
+})();
+</script>
+
+<script>
+(function(){
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // ── Barra deslizante ──
+  const groups=()=>{
+    const g=[];
+    const nav=document.querySelector('.sidebar>div:nth-child(3)'); if(nav) g.push([nav,'.nav-item.active']);
+    document.querySelectorAll('.set-tabs').forEach(e=>g.push([e,'.nav-item.active']));
+    document.querySelectorAll('.seg').forEach(e=>g.push([e,'button.on']));
+    const tp=new Set(); document.querySelectorAll('.tab-pill').forEach(b=>tp.add(b.parentElement)); tp.forEach(e=>g.push([e,'.tab-pill.active']));
+    return g;
+  };
+  const place=()=>{
+    groups().forEach(([c,sel])=>{
+      const act=[...c.children].find(x=>x.matches&&x.matches(sel));
+      let ind=c.querySelector(':scope>.slide-ind');
+      if(!act){ if(ind) ind.style.opacity=0; return; }
+      if(!ind){ ind=document.createElement('span'); ind.className='slide-ind no-anim'; c.classList.add('has-ind'); c.prepend(ind); }
+      const x=act.offsetLeft, y=act.offsetTop, w=act.offsetWidth, h=act.offsetHeight;
+      const k=x+','+y+','+w+','+h; if(ind.dataset.k===k && ind.style.opacity!=='0') return;
+      ind.dataset.k=k; ind.style.opacity=1;
+      ind.style.width=w+'px'; ind.style.height=h+'px'; ind.style.transform=`translate(${x}px,${y}px)`;
+      if(ind.classList.contains('no-anim')) requestAnimationFrame(()=>requestAnimationFrame(()=>ind.classList.remove('no-anim')));
+    });
+  };
+  let raf=0; const sched=()=>{ if(!raf) raf=requestAnimationFrame(()=>{raf=0;place();}); };
+  // ── Cierre animado: copia visual que se desvanece ──
+  const OUT=['modal-bg','fab-menu','drawer-bg'];
+  const ghost=(n,parent,next)=>{
+    if(reduce||!parent||!parent.isConnected) return;
+    const c=n.cloneNode(true); c.classList.add('anim-out'); c.setAttribute('aria-hidden','true'); c.inert=true;
+    c.querySelectorAll('.slide-ind').forEach(s=>s.remove());
+    parent.insertBefore(c,next&&next.parentNode===parent?next:null);
+    setTimeout(()=>c.remove(),260);
+  };
+  const mo=new MutationObserver(list=>{
+    for(const m of list){
+      m.removedNodes.forEach(n=>{ if(n.nodeType===1&&!n.classList.contains('anim-out')&&OUT.some(k=>n.classList.contains(k))) ghost(n,m.target,m.nextSibling); });
+    }
+    sched();
+  });
+  const start=()=>{ mo.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class']}); sched(); };
+  addEventListener('resize',sched);
+  if(document.readyState!=='loading') start(); else addEventListener('DOMContentLoaded',start);
+})();
+</script>
+
 </head>
 <body>
 <div id="root" style="position:relative;z-index:1;min-height:100vh;"></div>
@@ -707,7 +1036,7 @@ const ClientField = ({clients,name,phone,onChange}) => {
   </div>`;
 };
 const TABS = [
-  {id:'home',    label:'Dashboard', icon:'home'},
+  {id:'home',    label:'Inicio',    icon:'home'},
   {id:'pos',     label:'Vender',    icon:'cart'},
   {id:'sales',   label:'Ventas',    icon:'receipt'},
   {id:'products',label:'Productos', icon:'box'},
@@ -1201,178 +1530,145 @@ const PageHome = ({db,setTab,biz,icon,openSettings,profile,setProfile,com}) => {
   const lowStock = C ? (db.products||[]).filter(p=>p.track&&p.active!==false&&stockOf(p)<=(Number(p.min)||0)) : [];
   const hasPos = planOf().tabs.includes('pos');
 
-  const kpis = [
-    {l:'Ingresos del mes', v:fmtMoney(inc), d:delta(inc,pInc), goodUp:true, i:'up', bg:'var(--pink-soft)', c:C_INC},
-    {l:'Gastos del mes',   v:fmtMoney(exp), d:delta(exp,pExp), goodUp:false, i:'down', bg:'var(--violet-soft)', c:C_EXP},
-    {l:'Utilidad',         v:fmtMoney(net), sub:margin===null?'Sin ingresos aún':C&&moCost>0?`Margen ${margin}% · ganancia en ventas ${fmtMoney(moSales-moCost)}`:`Margen ${margin}%`, i:'finance', bg:net>=0?'var(--good-soft)':'var(--bad-soft)', c:net>=0?'var(--good)':'var(--bad)'},
-    C ? {l:'Ventas de hoy', v:fmtMoney(tTot), sub:tOk.length?`${tOk.length} venta${tOk.length===1?'':'s'} · promedio ${fmtMoney(tTot/tOk.length)}`:'Aún no hay ventas hoy', i:'receipt', bg:'var(--good-soft)', c:'var(--good)'} :
-    {l:'Por cobrar',       v:fmtMoney(owedTotal), sub:debtors.length?`${debtors.length} cita${debtors.length===1?'':'s'} con saldo`:'Nadie te debe', i:'cal', bg:'var(--warn-soft)', c:'var(--warn)'},
+  // ── Inicio v2: 1) cómo voy hoy  2) qué tengo que hacer  3) cómo va el mes ──
+  const yest = dKey(addDays(new Date(today+'T12:00:00'),-1));
+  const pct = (a,b) => b>0 ? Math.round((a-b)/b*100) : null;
+  const yRows = C ? com.daily.filter(r=>r.day===yest) : [];
+  const yTot = yRows.reduce((a,r)=>a+r.total,0), yN = yRows.reduce((a,r)=>a+r.n,0);
+  const paidToday = txns.filter(t=>t.type==='income'&&t.date===today).reduce((a,t)=>a+t.amount,0);
+  const paidYest  = txns.filter(t=>t.type==='income'&&t.date===yest).reduce((a,t)=>a+t.amount,0);
+  const todayKpis = C ? [
+    {l:'Vendido hoy', v:fmtMoney(tTot), d:pct(tTot,yTot)},
+    {l:'Ventas', v:String(tOk.length), d:pct(tOk.length,yN)},
+    {l:'Ticket promedio', v:tOk.length?fmtMoney(tTot/tOk.length):'—', d:null},
+  ] : [
+    {l:'Citas hoy', v:String(todays.length), d:null},
+    {l:'Cobrado hoy', v:fmtMoney(paidToday), d:pct(paidToday,paidYest)},
+    {l:'Por cobrar', v:fmtMoney(owedTotal), d:null, bad:owedTotal>0},
   ];
+  const Delta = ({d}) => d===null||!isFinite(d) ? null : html`<span class=${'badge '+(d>=0?'b-good':'b-bad')} title="Contra ayer">${d>=0?'▲':'▼'} ${Math.abs(d)}%</span>`;
+  const pastOwed = pastDebt.reduce((s,a)=>s+apptOwed(txns,a),0);
+  const todo = [
+    C&&hasPos&&!com.openShift && {i:'cash', t:'Caja sin abrir', s:'Ábrela para registrar el efectivo del día', go:()=>setTab('cash')},
+    C&&lowStock.length>0 && {i:'box', t:`${lowStock.length} producto${lowStock.length===1?'':'s'} por acabarse`, s:lowStock.slice(0,3).map(p=>`${p.name} (${fmtQty(stockOf(p))})`).join(' · '), go:()=>setTab('products'), warn:true},
+    !C&&pastDebt.length>0 && {i:'cash', t:`Te deben ${fmtMoney(pastOwed)}`, s:`${pastDebt.length} cita${pastDebt.length===1?'':'s'} anterior${pastDebt.length===1?'':'es'} con saldo`, go:()=>setTab('appts'), warn:true},
+    C&&com.err && {i:'x', t:'No se pudieron cargar las ventas', s:com.err, warn:true},
+  ].filter(Boolean);
+  const goal=Number((profile||{}).monthGoal)||0, left=daysIn(mo)-Number(today.slice(8))+1, falta=Math.max(0,goal-inc), gp=goal?Math.min(100,Math.round(inc/goal*100)):0;
+  const dIn=pct(inc,pInc), dEx=pct(exp,pExp);
 
   return html`
-    <div class="page fade-up">
+    <div class="page fade-up home2">
       <div class="page-header">
         <div class="col">
           <p class="over">${new Date().toLocaleDateString('es-MX',{weekday:'long',day:'numeric',month:'long'})}</p>
           <h1 class="h1">${biz||'Mi negocio'}${icon?' '+icon:''}</h1>
         </div>
-        <button class="icon-btn mobile-only" onClick=${openSettings} aria-label="Ajustes"><${Ic} n="settings" s=${20}/></button>
+        <div class="rowx" style="gap:8px">
+          ${C ? html`<button class="btn-p" onClick=${()=>hasPos?setTab('pos'):act.quickSale()}><${Ic} n=${hasPos?'cart':'plus'} s=${15}/>${hasPos?'Vender':'Registrar venta'}</button>`
+              : html`<button class="btn-p" onClick=${()=>act.newAppt({date:today})}><${Ic} n="plus" s=${15}/>Agendar</button>`}
+          <button class="icon-btn mobile-only" onClick=${openSettings} aria-label="Ajustes"><${Ic} n="settings" s=${20}/></button>
+        </div>
       </div>
 
-      ${C ? html`<div class="card" style="margin-bottom:16px">
-        <${CardHead} title=${`Hoy · ${tOk.length} venta${tOk.length===1?'':'s'}`} action=${hasPos?'+ Vender':'+ Registrar venta'} onAction=${()=>hasPos?setTab('pos'):act.quickSale()}/>
-        <div class="rowx" style="justify-content:space-between;flex-wrap:wrap;gap:10px">
-          <p class="num" style="font-size:28px;font-weight:600;letter-spacing:-0.02em">${fmtMoney(tTot)}</p>
-          <div class="rowx" style="gap:14px;flex-wrap:wrap">${Object.keys(PAY).map(k=>{ const v=tOk.reduce((a,s)=>a+(Number((s.split||{})[k])||0),0); return v>0&&html`<span class="muted">${PAY[k]} <b class="num" style="color:var(--ink)">${fmtMoney(v)}</b></span>`; })}</div>
-        </div>
-        ${tOk.length===0?html`<p class="muted" style="margin-top:6px">Aún no registras ventas hoy.</p>`
-          :html`<p class="tiny ellip" style="margin-top:6px">Última venta ${saleTime(tOk[0])} · ${saleSummary(tOk[0])}. <a href="#" style="color:var(--ink-2)" onClick=${e=>{e.preventDefault();setTab('sales');}}>Ver ventas</a></p>`}
-        ${com.err&&html`<p class="tiny" style="color:var(--warn);margin-top:8px">${com.err}</p>`}
-      </div>` : html`      <div class="card" style="margin-bottom:16px">
-        <${CardHead} title=${`Hoy · ${todays.length} cita${todays.length===1?'':'s'}`} action="+ Agendar" onAction=${()=>act.newAppt({date:today})}/>
-        ${todays.length===0&&html`<p class="muted" style="padding:6px 0">No tienes citas hoy.</p>`}
-        ${todays.map(a=>{const ow=apptOwed(txns,a);const st=A_STATUS[a.status]||A_STATUS.pendiente;return html`
+      <p class="sec-l">Hoy</p>
+      <div class="kpis k3">
+        ${todayKpis.map(k=>html`<div class="card kpi">
+          <span class="kpi-l">${k.l}</span>
+          <div class="kpi-row"><p class="num kpi-v" style=${k.bad?{color:'var(--warn)'}:null}>${k.v}</p><${Delta} d=${k.d}/></div>
+        </div>`)}
+      </div>
+
+      ${!C&&todays.length>0&&html`<div class="card" style="margin-bottom:16px">
+        ${todays.map(a=>{const ow=apptOwed(txns,a);return html`
           <div class="list-row">
-            <div class=${'check-box'+(a.status==='hecha'?' done':'')} onClick=${()=>act.toggleDone(a)} title="Marcar como realizada">${a.status==='hecha'&&html`<${Ic} n="check" s=${12} c="var(--on-acc)"/>`}</div>
-            <span class="num" style="width:44px;font-weight:600;flex-shrink:0">${a.time||'—'}</span>
+            <div class=${'check-box'+(a.status==='hecha'?' done':'')} onClick=${()=>act.toggleDone(a)} title="Marcar como realizada">${a.status==='hecha'&&html`<${Ic} n="check" s=${12} c="var(--bg)"/>`}</div>
+            <span class="num" style="width:48px;font-weight:600;flex-shrink:0">${a.time||'—'}</span>
             <div style="flex:1;min-width:0;cursor:pointer" onClick=${()=>act.viewAppt(a)}>
-              <p class="ellip" style=${{fontSize:13,fontWeight:600,textDecoration:a.status==='hecha'?'line-through':'none'}}>${apptName(db,a)}</p>
-              <p class="tiny ellip">${clientName(db,a)||'Sin cliente'}</p>
+              <p class="ellip" style=${{fontWeight:600,textDecoration:a.status==='hecha'?'line-through':'none'}}>${clientName(db,a)||apptName(db,a)}</p>
             </div>
-            ${ow>0?html`<button class="btn-g" style="min-height:28px;font-size:12px" onClick=${()=>act.pay(a)}>Cobrar ${fmtMoney(ow)}</button>`:html`<span class=${'badge '+(a.price>0&&a.status!=='cancelada'?'b-good':st.b)}>${a.price>0&&a.status!=='cancelada'?'Pagado':st.l}</span>`}
+            ${ow>0?html`<button class="btn-g" style="min-height:32px" onClick=${()=>act.pay(a)}>Cobrar ${fmtMoney(ow)}</button>`:a.price>0&&html`<span class="badge b-good">Pagado</span>`}
           </div>`;})}
-        ${pastDebt.length>0&&html`<p class="tiny" style="margin-top:10px">Además, ${pastDebt.length} cita${pastDebt.length===1?'':'s'} anterior${pastDebt.length===1?'':'es'} te deben <b class="num" style="color:var(--ink)">${fmtMoney(pastDebt.reduce((s,a)=>s+apptOwed(txns,a),0))}</b>. <a href="#" style="color:var(--ink-2)" onClick=${e=>{e.preventDefault();setTab('appts');}}>Ver citas</a></p>`}
-      </div>
-`}
-      <div class="kpis">
-        ${kpis.map(k=>html`
-          <div class="card">
-            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
-              <span class="muted" style="font-weight:500">${k.l}</span>
-              <div class="chip" style=${{background:k.bg,width:30,height:30,borderRadius:8}}><${Ic} n=${k.i} s=${15} c=${k.c}/></div>
-            </div>
-            <p class="num" style="font-size:24px;font-weight:600;letter-spacing:-0.02em">${k.v}</p>
-            <p class="tiny" style="margin-top:4px">
-              ${k.sub || (k.d===null ? 'Sin datos del mes pasado' : html`<span style=${{fontWeight:600,color:(k.d>=0)===k.goodUp?'var(--good)':'var(--bad)'}}>${k.d>=0?'▲':'▼'} ${Math.abs(k.d)}%</span> vs mes pasado`)}
-            </p>
-          </div>
-        `)}
-      </div>
+      </div>`}
 
-      ${(()=>{ const goal=Number((profile||{}).monthGoal)||0, left=daysIn(mo)-Number(today.slice(8))+1, falta=Math.max(0,goal-inc), pct=goal?Math.min(100,Math.round(inc/goal*100)):0;
-        return html`<div class="card" style="margin-bottom:16px">
-          <${CardHead} title="Meta del mes" action=${gEdit===null?(goal?'Cambiar':'+ Definir meta'):''} onAction=${()=>setGEdit(goal?String(goal):'')}/>
-          ${gEdit!==null?html`<div class="rowx" style="flex-wrap:wrap"><input type="number" min="0" value=${gEdit} onInput=${e=>setGEdit(e.target.value)} placeholder="Ingresos que quieres este mes" style="max-width:220px"/>
-              <button class="btn-p" onClick=${()=>{setProfile({...(profile||{}),monthGoal:Number(gEdit)||0});setGEdit(null);}}>Guardar</button><button class="btn-g" onClick=${()=>setGEdit(null)}>Cancelar</button></div>`
-          : !goal ? html`<p class="muted">Ponte una meta de ingresos y te digo cuánto te falta cada día.</p>`
-          : html`<div class="rowx" style="justify-content:space-between;margin-bottom:8px;flex-wrap:wrap"><span class="num" style="font-size:20px;font-weight:600">${fmtMoney(inc)} <span class="muted" style="font-size:13px;font-weight:400">de ${fmtMoney(goal)}</span></span><span class="num muted" style="font-weight:600">${pct}%</span></div>
-              <div class="prog-track" style="height:6px"><div class="prog-fill" style=${{width:pct+'%'}}/></div>
-              <p class="tiny" style="margin-top:8px">${falta>0?`Te faltan ${fmtMoney(falta)} en ${left} día${left===1?'':'s'}: unos ${fmtMoney(Math.ceil(falta/left))} por día.`:'¡Meta cumplida este mes!'}</p>`}
-        </div>`; })()}
+      ${todo.length>0&&html`<p class="sec-l">Pendientes</p>
+      <div class="card todo" style="margin-bottom:16px">
+        ${todo.map(x=>html`<button class="todo-row" onClick=${x.go} disabled=${!x.go}>
+          <span class=${'chip todo-ic'+(x.warn?' warn':'')}><${Ic} n=${x.i} s=${15}/></span>
+          <span style="flex:1;min-width:0;text-align:left"><b class="ellip" style="display:block">${x.t}</b><span class="tiny ellip" style="display:block">${x.s}</span></span>
+          ${x.go&&html`<${Ic} n="right" s=${16} c="var(--ink-3)"/>`}
+        </button>`)}
+      </div>`}
 
+      <p class="sec-l">Este mes</p>
       <div class="cols2">
-        <div class="stack" style="gap:16px">
-          <div class="card">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
-              <p class="h3">Ingresos vs gastos</p>
-              <div class="rowx" style="gap:6px">
-                ${[['semana','Semanal'],['mes','Mensual'],['año','Anual']].map(([v,l])=>html`<button class=${'tab-pill'+(per===v?' active':'')} style="padding:5px 12px;font-size:11px" onClick=${()=>{setPer(v);setHov(null);}}>${l}</button>`)}
-              </div>
-            </div>
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px">
-              <p class="tiny" style="text-transform:capitalize">${shown.full}</p>
-              <div style="display:flex;gap:14px;flex-wrap:wrap">
-                <span class="muted rowx" style="gap:6px"><span style=${{width:10,height:10,borderRadius:3,background:C_INC}}/>Ingresos <b class="num" style="color:var(--ink)">${fmtMoney(shown.inc)}</b></span>
-                <span class="muted rowx" style="gap:6px"><span style=${{width:10,height:10,borderRadius:3,background:C_EXP}}/>Gastos <b class="num" style="color:var(--ink)">${fmtMoney(shown.exp)}</b></span>
-              </div>
-            </div>
-            <div style="position:relative;height:150px;border-bottom:1px solid rgb(var(--acc) / 0.18)">
-              <div style="position:absolute;left:0;right:0;top:0;border-top:1px dashed rgb(var(--acc) / 0.14)"/>
-              <div style="position:absolute;left:0;right:0;top:50%;border-top:1px dashed rgb(var(--acc) / 0.14)"/>
-              <span class="tiny num" style="position:absolute;left:0;top:2px">${fmtMoney(maxV)}</span>
-              <div style="position:absolute;inset:0;display:flex;align-items:flex-end">
-                ${series.map(m=>html`
-                  <div onMouseEnter=${()=>setHov(m.id)} onMouseLeave=${()=>setHov(null)} onClick=${()=>setHov(m.id)}
-                       style=${{flex:1,height:'100%',display:'flex',alignItems:'flex-end',justifyContent:'center',gap:2,cursor:'default',borderRadius:8,background:shown.id===m.id?'rgb(var(--acc) / 0.05)':'transparent'}}>
-                    <div class="bar" style=${{background:C_INC,height:`${m.inc?Math.max(3,m.inc/maxV*140):0}px`}}/>
-                    <div class="bar" style=${{background:C_EXP,height:`${m.exp?Math.max(3,m.exp/maxV*140):0}px`}}/>
-                  </div>
-                `)}
-              </div>
-            </div>
-            <div style="display:flex;margin-top:6px">
-              ${series.map(m=>html`<span class="tiny" style=${{flex:1,textAlign:'center',fontSize:10,fontWeight:shown.id===m.id?600:400,color:shown.id===m.id?'var(--ink)':'var(--ink-3)'}}>${m.l}</span>`)}
-            </div>
+        <div class="card">
+          <span class="kpi-l">Utilidad</span>
+          <p class="num kpi-v" style=${{fontSize:34,margin:'4px 0 12px',color:net<0?'var(--bad)':'var(--ink)'}}>${fmtMoney(net)}</p>
+          <div class="mo-split">
+            <div><span class="tiny">Ingresos</span><div class="kpi-row"><b class="num">${fmtMoney(inc)}</b><${Delta} d=${dIn}/></div></div>
+            <div><span class="tiny">Gastos</span><div class="kpi-row"><b class="num">${fmtMoney(exp)}</b>${dEx!==null&&isFinite(dEx)&&html`<span class=${'badge '+(dEx<=0?'b-good':'b-bad')}>${dEx>=0?'▲':'▼'} ${Math.abs(dEx)}%</span>`}</div></div>
           </div>
-
-          ${C ? html`<div class="card">
-            <${CardHead} title="Lo más vendido hoy" action="Ver ventas" onAction=${()=>setTab('sales')}/>
-            ${topList.length===0&&html`<p class="muted" style="padding:10px 0">Cuando vendas, aquí verás lo que más sale.</p>`}
-            ${topList.map(r=>html`<div class="list-row">
-              <span class="num muted" style="min-width:40px;font-weight:600">${fmtQty(r.qty)}×</span>
-              <p class="ellip" style="flex:1;font-size:13px;font-weight:500">${r.name}</p>
-              <div class="prog-track" style="width:70px"><div class="prog-fill" style=${{width:Math.round(r.amt/(topList[0].amt||1)*100)+'%'}}/></div>
-              <b class="num" style="min-width:72px;text-align:right">${fmtMoney(r.amt)}</b></div>`)}
-          </div>` : html`          <div class="card">
-            <${CardHead} title="Proyectos y sus metas" action="Ver todos" onAction=${()=>setTab('projects')}/>
-            ${active.length===0&&html`<p class="muted" style="padding:10px 0">Aún no hay proyectos activos.</p>`}
-            ${active.map(p=>{const st=projStats(db,p);return html`
-              <div class="list-row">
-                <div style="flex:1;min-width:0">
-                  <p class="ellip" style="font-size:13px;font-weight:600">${p.name}</p>
-                  <p class="tiny ellip">${goalText(p,st)}</p>
-                </div>
-                <div class="prog-track" style="width:80px"><div class="prog-fill" style=${{width:`${st.pct}%`}}/></div>
-                <span class="num muted" style="min-width:34px;text-align:right;font-weight:600">${st.pct}%</span>
-              </div>`;})}
-          </div>`}
+          <div class="goal">
+            ${gEdit!==null?html`<div class="rowx" style="flex-wrap:wrap;gap:8px"><input type="number" min="0" value=${gEdit} onInput=${e=>setGEdit(e.target.value)} placeholder="Meta de ingresos del mes" style="max-width:200px"/>
+                <button class="btn-p" onClick=${()=>{setProfile({...(profile||{}),monthGoal:Number(gEdit)||0});setGEdit(null);}}>Guardar</button><button class="btn-g" onClick=${()=>setGEdit(null)}>Cancelar</button></div>`
+            : !goal ? html`<button class="link-btn" onClick=${()=>setGEdit('')}>+ Ponerme una meta del mes</button>`
+            : html`<div class="rowx" style="justify-content:space-between;margin-bottom:6px"><span class="tiny">Meta ${fmtMoney(goal)} · ${gp}%</span><button class="link-btn" onClick=${()=>setGEdit(String(goal))}>Cambiar</button></div>
+                <div class="prog-track" style="height:6px"><div class="prog-fill" style=${{width:gp+'%'}}/></div>
+                <p class="tiny" style="margin-top:6px">${falta>0?`Faltan ${fmtMoney(falta)} · ${fmtMoney(Math.ceil(falta/left))} por día`:'Meta cumplida'}</p>`}
+          </div>
         </div>
 
-        <div class="stack" style="gap:16px">
-          ${C ? html`${com.branches.length>1&&html`<div class="card" style="margin-bottom:16px">
-            <${CardHead} title="Sucursales · este mes"/>
-            ${com.branches.map(b=>{ const m=moRows.filter(r=>r.branch===b.id).reduce((a,r)=>a+r.total,0), t=moRows.filter(r=>r.branch===b.id&&r.day===today).reduce((a,r)=>a+r.total,0);
-              return html`<div class="list-row">
-                <div style="flex:1;min-width:0"><p class="ellip" style="font-size:13px;font-weight:600">${b.name}${b.id===com.branch?html` <span class="tiny">· aquí</span>`:''}</p><p class="tiny">Hoy ${fmtMoney(t)}</p></div>
-                <div class="prog-track" style="width:70px"><div class="prog-fill" style=${{width:(moSales?Math.round(m/moSales*100):0)+'%'}}/></div>
-                <b class="num" style="min-width:80px;text-align:right">${fmtMoney(m)}</b></div>`; })}
-          </div>`}
-          ${hasPos ? html`<div class="card">
-            <${CardHead} title="Existencias bajas" action="Productos" onAction=${()=>setTab('products')}/>
-            ${lowStock.length===0?html`<p class="muted" style="padding:10px 0">Todo en orden. Aquí te aviso cuando algo se esté acabando.</p>`
-              :lowStock.slice(0,6).map(p=>html`<div class="list-row"><p class="ellip" style="flex:1;font-size:13px;font-weight:500">${p.name}</p><span class="badge b-warn num">Quedan ${fmtQty(stockOf(p))}</span></div>`)}
-          </div>` : html`<div class="card">
-            <${CardHead} title="Ventas del mes" action="Ver ventas" onAction=${()=>setTab('sales')}/>
-            <p class="muted">Llevas <b class="num" style="color:var(--ink)">${fmtMoney(moSales)}</b> en ${moN} venta${moN===1?'':'s'} este mes.</p>
-          </div>`}` : html`          <div class="card">
-            <${CardHead} title="Próximas citas" action="Calendario" onAction=${()=>setTab('cal')}/>
-            ${upcoming.length===0&&html`<p class="muted" style="padding:10px 0">No tienes citas pendientes.</p>`}
-            ${upcoming.map(a=>html`
-              <div class="list-row" style="cursor:pointer" onClick=${()=>act.viewAppt(a)}>
-                <div class="chip" style="background:var(--pink-soft);flex-direction:column;width:42px;height:42px">
-                  <span style="font-size:14px;font-weight:700;color:var(--pink-deep);line-height:1">${Number(a.date.slice(8))}</span>
-                  <span style="font-size:9px;font-weight:600;color:var(--pink-deep);text-transform:uppercase">${new Date(a.date+'T12:00:00').toLocaleDateString('es-MX',{month:'short'}).replace('.','')}</span>
-                </div>
-                <div style="flex:1;min-width:0">
-                  <p class="ellip" style="font-size:13px;font-weight:600">${apptName(db,a)}</p>
-                  <p class="tiny ellip">${a.date===today?'Hoy':fmtDate(a.date)}${a.time?` · ${a.time}`:''}${clientName(db,a)?` · ${clientName(db,a)}`:''}</p>
-                </div>
-                ${apptOwed(txns,a)>0&&html`<span class="badge b-warn num">Falta ${fmtMoney(apptOwed(txns,a))}</span>`}
+        <div class="card">
+          <div class="rowx" style="justify-content:space-between;gap:10px;margin-bottom:12px;flex-wrap:wrap">
+            <span class="kpi-l">${shown.full}</span>
+            <div class="rowx" style="gap:4px">
+              ${[['semana','Sem'],['mes','Mes'],['año','Año']].map(([v,l])=>html`<button class=${'tab-pill'+(per===v?' active':'')} style="height:28px;padding:0 11px;font-size:12px" onClick=${()=>{setPer(v);setHov(null);}}>${l}</button>`)}
+            </div>
+          </div>
+          <div class="rowx" style="gap:14px;margin-bottom:10px">
+            <span class="tiny rowx" style="gap:6px"><span class="dot" style=${{background:C_INC}}/>Ingresos <b class="num" style="color:var(--ink)">${fmtMoney(shown.inc)}</b></span>
+            <span class="tiny rowx" style="gap:6px"><span class="dot" style=${{background:C_EXP}}/>Gastos <b class="num" style="color:var(--ink)">${fmtMoney(shown.exp)}</b></span>
+          </div>
+          <div style="height:120px;display:flex;align-items:flex-end">
+            ${series.map(m=>html`
+              <div onMouseEnter=${()=>setHov(m.id)} onMouseLeave=${()=>setHov(null)} onClick=${()=>setHov(m.id)}
+                   style=${{flex:1,height:'100%',display:'flex',alignItems:'flex-end',justifyContent:'center',gap:3,borderRadius:10,background:shown.id===m.id?'rgb(var(--acc) / 0.05)':'transparent'}}>
+                <div class="bar" style=${{width:10,background:C_INC,height:`${m.inc?Math.max(3,m.inc/maxV*112):0}px`}}/>
+                <div class="bar" style=${{width:10,background:C_EXP,height:`${m.exp?Math.max(3,m.exp/maxV*112):0}px`}}/>
               </div>`)}
-          </div>`}
-
-          <div class="card">
-            <${CardHead} title="En qué se va el dinero" action="Finanzas" onAction=${()=>setTab('finance')}/>
-            ${cats.length===0&&html`<p class="muted" style="padding:10px 0">Sin gastos registrados este mes.</p>`}
-            ${cats.map(([c,a])=>html`
-              <div class="rowx" style="margin-bottom:8px">
-                <span class="muted ellip" style="flex:1">${c}</span>
-                <div class="prog-track" style="width:80px;background:var(--violet-soft)"><div style=${{height:'100%',borderRadius:4,background:C_EXP,width:`${Math.min(100,a/exp*100)}%`}}/></div>
-                <span class="num" style="font-size:12px;font-weight:600;min-width:72px;text-align:right">${fmtMoney(a)}</span>
-              </div>`)}
+          </div>
+          <div style="display:flex;margin-top:6px">
+            ${series.map(m=>html`<span class="tiny" style=${{flex:1,textAlign:'center',fontSize:11,fontWeight:shown.id===m.id?600:400,color:shown.id===m.id?'var(--ink)':'var(--ink-3)'}}>${m.l}</span>`)}
           </div>
         </div>
       </div>
+
+      ${C&&com.branches.length>1&&html`<div class="card" style="margin-top:16px">
+        <span class="kpi-l">Sucursales · este mes</span>
+        ${com.branches.map(b=>{ const m=moRows.filter(r=>r.branch===b.id).reduce((a,r)=>a+r.total,0), t=moRows.filter(r=>r.branch===b.id&&r.day===today).reduce((a,r)=>a+r.total,0);
+          return html`<div class="list-row">
+            <div style="flex:1;min-width:0"><p class="ellip" style="font-weight:600">${b.name}${b.id===com.branch?html` <span class="tiny">· aquí</span>`:''}</p><p class="tiny">Hoy ${fmtMoney(t)}</p></div>
+            <b class="num">${fmtMoney(m)}</b></div>`; })}
+      </div>`}
+
+      ${C&&topList.length>0&&html`<div class="card" style="margin-top:16px">
+        <${CardHead} title="Lo más vendido hoy" action="Ventas" onAction=${()=>setTab('sales')}/>
+        ${topList.slice(0,5).map(r=>html`<div class="list-row">
+          <span class="num muted" style="min-width:36px;font-weight:600">${fmtQty(r.qty)}×</span>
+          <p class="ellip" style="flex:1;font-weight:500">${r.name}</p>
+          <b class="num">${fmtMoney(r.amt)}</b></div>`)}
+      </div>`}
+
+      ${!C&&upcoming.length>0&&html`<div class="card" style="margin-top:16px">
+        <${CardHead} title="Próximas citas" action="Calendario" onAction=${()=>setTab('cal')}/>
+        ${upcoming.map(a=>html`
+          <div class="list-row" style="cursor:pointer" onClick=${()=>act.viewAppt(a)}>
+            <span class="num" style="min-width:64px;font-weight:600">${new Date(a.date+'T12:00:00').toLocaleDateString('es-MX',{day:'numeric',month:'short'}).replace('.','')}</span>
+            <p class="ellip" style="flex:1;font-weight:500">${clientName(db,a)||apptName(db,a)}${a.time?html` <span class="tiny">· ${a.time}</span>`:''}</p>
+            ${apptOwed(txns,a)>0&&html`<span class="badge b-warn num">Falta ${fmtMoney(apptOwed(txns,a))}</span>`}
+          </div>`)}
+      </div>`}
     </div>
   `;
 };
