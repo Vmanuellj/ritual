@@ -1,0 +1,60 @@
+/* ritual. · tokens de marca
+   Fuente de verdad para la app, la web y cualquier material.
+   Tipografías (Google Fonts, licencia OFL): Outfit (marca y títulos) + Inter (texto de la app). */
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600&family=Inter:wght@400;500;600;700&display=swap');
+
+:root {
+  /* ── Color de marca ── */
+  --azul:        #0067FF;  /* primario: botones, enlaces, selección, icono */
+  --azul-600:    #0052CC;  /* hover / presionado sobre fondo claro */
+  --azul-300:    #3D8BFF;  /* azul para texto y bordes sobre fondo oscuro (AA) */
+  --azul-50:     #EAF2FF;  /* fondos suaves, chips */
+  --negro:       #080B0C;  /* texto principal, fondos oscuros */
+  --blanco:      #F9F9F9;  /* fondo claro, texto sobre azul/negro */
+  --lima:        #C8F25A;  /* acento: solo para lo que hay que celebrar o resaltar */
+
+  /* ── Neutros (fríos, derivados del negro de marca) ── */
+  --n-50:  #F9F9F9;
+  --n-100: #EFF0F1;
+  --n-200: #DDDFE1;
+  --n-400: #9AA0A4;
+  --n-600: #5D6468;
+  --n-800: #1C2124;
+  --n-900: #111517;
+  --n-950: #080B0C;
+
+  /* ── Estados ── */
+  --ok:    #16A34A;
+  --aviso: #F59E0B;
+  --error: #E5484D;
+  --info:  var(--azul);
+
+  /* ── Tipografía ── */
+  --font-marca: "Outfit", ui-sans-serif, system-ui, sans-serif;
+  --font-texto: "Inter", ui-sans-serif, system-ui, sans-serif;
+  /* Escala 1.25 sobre 16px */
+  --t-xs: 0.75rem;   /* 12 */
+  --t-sm: 0.875rem;  /* 14 */
+  --t-base: 1rem;    /* 16 */
+  --t-lg: 1.25rem;   /* 20 */
+  --t-xl: 1.563rem;  /* 25 */
+  --t-2xl: 1.953rem; /* 31 */
+  --t-3xl: 2.441rem; /* 39 */
+  --t-4xl: 3.052rem; /* 49 */
+
+  /* ── Espaciado (base 4) ── */
+  --s-1: 4px;  --s-2: 8px;  --s-3: 12px; --s-4: 16px; --s-6: 24px;
+  --s-8: 32px; --s-12: 48px; --s-16: 64px; --s-24: 96px;
+
+  /* ── Radios (redondos, como las curvas de la R-silla) ── */
+  --r-sm: 6px; --r-md: 10px; --r-lg: 16px; --r-xl: 24px; --r-icon: 22%; --r-full: 9999px;
+
+  /* ── Tema claro (por defecto en material de marca) ── */
+  --bg: var(--blanco); --surface: #FFFFFF; --ink: var(--negro); --ink-2: var(--n-600); --line: var(--n-200);
+  --accent: var(--azul); --on-accent: var(--blanco);
+}
+
+[data-theme="dark"] {
+  --bg: var(--negro); --surface: var(--n-900); --ink: var(--blanco); --ink-2: var(--n-400); --line: var(--n-800);
+  --accent: var(--azul); --accent-text: var(--azul-300); --on-accent: var(--blanco);
+}

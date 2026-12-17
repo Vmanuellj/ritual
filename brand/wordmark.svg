@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 200" width="560" height="200">
+  <style>@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@500&amp;display=swap'); text{font-family:Outfit,sans-serif;font-weight:500}</style>
+  <g transform="translate(20 40) scale(0.66)"><path d="M0 80C0 62 40 58 94 55C120 52 134 35 134 0H160C160 55 140 80 116 80L163 183H138L94 80H54Q25 80 25 102V183H0Z" fill="#080B0C"/></g>
+  <text x="132" y="160" font-size="168" letter-spacing="-4" fill="#080B0C">itual</text>
+</svg>

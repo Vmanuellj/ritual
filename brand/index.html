@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>ritual. · Identidad visual</title>
+<link rel="icon" href="app-icon.svg"/>
+<link rel="stylesheet" href="tokens.css"/>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--blanco);color:var(--negro);font-family:var(--font-texto);-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 32px}
+  section{padding:96px 0;border-top:1px solid var(--n-200)}
+  .eyebrow{font-family:var(--font-marca);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--n-600);margin-bottom:20px;display:flex;justify-content:space-between}
+  h1,h2,h3{font-family:var(--font-marca);font-weight:500;letter-spacing:-.02em}
+  h2{font-size:var(--t-3xl);line-height:1.1;margin-bottom:16px}
+  h3{font-size:var(--t-lg);margin-bottom:8px}
+  p.lead{font-size:var(--t-lg);line-height:1.5;color:var(--n-600);max-width:640px}
+  p{line-height:1.6}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
+  .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+  .tile{border-radius:var(--r-lg);padding:32px;min-height:280px;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
+  .tile .cap{position:absolute;left:20px;bottom:16px;font-size:12px;font-family:var(--font-marca);letter-spacing:.08em;opacity:.7}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
+  .muted{color:var(--n-600)}
+
+  /* Portada */
+  .hero{background:var(--azul);color:var(--blanco);min-height:92vh;display:flex;flex-direction:column;justify-content:space-between;padding:32px 0 48px;border:0}
+  .hero .eyebrow{color:rgba(249,249,249,.75)}
+  .hero-mark{display:flex;justify-content:center;align-items:center;flex:1}
+  .hero h1{font-size:clamp(40px,7vw,88px);line-height:1;font-weight:500}
+  .hero-foot{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;flex-wrap:wrap}
+
+  /* Construcción */
+  .blueprint{background:var(--azul);background-image:linear-gradient(rgba(255,255,255,.12) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.12) 1px,transparent 1px);background-size:40px 40px}
+
+  /* Wordmark */
+  .word{display:flex;align-items:baseline;gap:0;line-height:1}
+  .word svg{display:block}
+  .word span{font-family:var(--font-marca);font-weight:500;letter-spacing:-.04em}
+
+  /* Paleta */
+  .sw{border-radius:var(--r-lg);padding:20px;min-height:200px;display:flex;flex-direction:column;justify-content:space-between}
+  .sw b{font-family:var(--font-marca);font-weight:500;font-size:20px}
+  .sw .mono{opacity:.8;line-height:1.7}
+  .ratio{display:inline-block;font-size:11px;padding:2px 8px;border-radius:99px;border:1px solid currentColor;opacity:.8;margin-top:8px}
+  .neutros{display:flex;border-radius:var(--r-md);overflow:hidden;margin-top:24px}
+  .neutros div{flex:1;height:72px;display:flex;align-items:flex-end;padding:8px;font-size:11px}
+
+  /* Tipografía */
+  .spec{border:1px solid var(--n-200);border-radius:var(--r-lg);padding:32px;background:#fff}
+  .aa{font-family:var(--font-marca);font-size:120px;line-height:1;letter-spacing:-.04em}
+
+  /* Voz */
+  .voice-row{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:12px}
+  .bad,.good{border-radius:var(--r-md);padding:16px;font-size:15px;line-height:1.5}
+  .bad{background:var(--n-100);color:var(--n-600);text-decoration:line-through;text-decoration-color:rgba(229,72,77,.5)}
+  .good{background:var(--azul-50);color:var(--negro)}
+  .tag{display:inline-block;padding:6px 12px;border-radius:99px;background:var(--n-100);margin:0 6px 8px 0;font-size:14px}
+  .tag.no{background:transparent;border:1px dashed var(--n-400);color:var(--n-600)}
+
+  /* Aplicaciones */
+  .phone{width:280px;height:560px;border-radius:40px;background:var(--negro);padding:12px;box-shadow:0 30px 60px rgba(8,11,12,.25)}
+  .screen{width:100%;height:100%;border-radius:30px;background:var(--negro);color:var(--blanco);overflow:hidden;display:flex;flex-direction:column;font-family:var(--font-texto)}
+  .kpi{background:var(--n-900);border:1px solid var(--n-800);border-radius:14px;padding:14px}
+  .btn{display:flex;align-items:center;justify-content:center;border-radius:12px;height:46px;font-weight:600;font-size:15px}
+  .dont{position:relative}
+  .dont::after{content:"";position:absolute;inset:12px;border:2px solid var(--error);border-radius:12px;pointer-events:none}
+  .xmark{position:absolute;top:18px;right:20px;color:var(--error);font-weight:700;font-family:var(--font-marca)}
+  footer{background:var(--negro);color:var(--blanco);padding:64px 0}
+  @media(max-width:820px){.grid2,.grid3,.grid4,.voice-row{grid-template-columns:1fr}.aa{font-size:80px}section{padding:64px 0}}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute"><defs>
+  <path id="r" d="M0 80C0 62 40 58 94 55C120 52 134 35 134 0H160C160 55 140 80 116 80L163 183H138L94 80H54Q25 80 25 102V183H0Z"/>
+</defs></svg>
+
+<!-- PORTADA -->
+<section class="hero">
+  <div class="wrap" style="width:100%"><div class="eyebrow"><span>ritual. · Identidad visual</span><span>v1 · Diciembre 2026</span></div></div>
+  <div class="hero-mark"><svg viewBox="0 0 163 183" width="190" height="213"><use href="#r" fill="#F9F9F9"/></svg></div>
+  <div class="wrap hero-foot" style="width:100%">
+    <h1>Siempre hay<br/>una silla.</h1>
+    <p style="max-width:360px;opacity:.85">Administra tu negocio, donde estés. La guía para usar la marca igual en la app, el sitio, las redes y cualquier material.</p>
+  </div>
+</section>
+
+<!-- 01 IDEA -->
+<section><div class="wrap">
+  <div class="eyebrow"><span>01 · La idea</span></div>
+  <div class="grid2" style="align-items:start">
+    <div>
+      <h2>La R es una silla.</h2>
+      <p class="lead">Una silla es donde te sientas a trabajar, a atender a un cliente o a hacer las cuentas del día. Es tu lugar. ritual. es ese lugar para tu negocio: siempre está ahí, tengas una estética, una panadería o vendas desde casa.</p>
+    </div>
+    <div>
+      <h3>Posicionamiento</h3>
+      <p class="muted">Para dueños de negocios pequeños que hoy llevan todo entre libretas, WhatsApp y hojas de cálculo, <b style="color:var(--negro)">ritual.</b> es el lugar donde se administra el negocio completo (ventas, citas, clientes y dinero) desde el celular o la computadora. A diferencia de los sistemas complicados o de la libreta, ritual. se aprende en minutos y se adapta al tipo de negocio desde el primer día.</p>
+      <h3 style="margin-top:28px">Personalidad</h3>
+      <p class="muted">Cercana, ordenada y tranquila. Habla como alguien que ya tiene todo en su lugar y te ayuda a que tú también lo tengas.</p>
+    </div>
+  </div>
+</div></section>
+
+<!-- 02 SÍMBOLO -->
+<section><div class="wrap">
+  <div class="eyebrow"><span>02 · Símbolo</span><span>R · silla</span></div>
+  <h2>Construcción</h2>
+  <p class="lead" style="margin-bottom:32px">Respaldo, asiento y dos patas. El respaldo y la pata delantera se curvan; la pata trasera y el asiento son rectos. Todos los trazos tienen el mismo grosor.</p>
+  <div class="grid2">
+    <div class="tile blueprint" style="min-height:420px">
+      <svg viewBox="-18 -8 199 199" width="300" height="300" style="overflow:visible">
+        <g stroke="rgba(255,255,255,.35)" stroke-width=".6" fill="none">
+          <line x1="0" y1="-8" x2="0" y2="191"/><line x1="25" y1="-8" x2="25" y2="191"/><line x1="94" y1="-8" x2="94" y2="191"/><line x1="134" y1="-8" x2="134" y2="191"/><line x1="160" y1="-8" x2="160" y2="191"/>
+          <line x1="-18" y1="0" x2="181" y2="0"/><line x1="-18" y1="55" x2="181" y2="55"/><line x1="-18" y1="80" x2="181" y2="80"/><line x1="-18" y1="183" x2="181" y2="183"/>
+        </g>
+        <use href="#r" fill="none" stroke="#F9F9F9" stroke-width="1.2"/>
+        <g fill="#0067FF" stroke="#F9F9F9" stroke-width="1">
+          <rect x="-2.5" y="77.5" width="5" height="5"/><rect x="91.5" y="52.5" width="5" height="5"/><rect x="131.5" y="-2.5" width="5" height="5"/><rect x="157.5" y="-2.5" width="5" height="5"/>
+          <rect x="113.5" y="77.5" width="5" height="5"/><rect x="160.5" y="180.5" width="5" height="5"/><rect x="135.5" y="180.5" width="5" height="5"/><rect x="91.5" y="77.5" width="5" height="5"/>
+          <rect x="51.5" y="77.5" width="5" height="5"/><rect x="22.5" y="99.5" width="5" height="5"/><rect x="22.5" y="180.5" width="5" height="5"/><rect x="-2.5" y="180.5" width="5" height="5"/>
+        </g>
+      </svg>
+      <span class="cap" style="color:#fff">RETÍCULA · TRAZO = 25 u</span>
+    </div>
+    <div class="grid2" style="gap:16px">
+      <div class="tile" style="background:var(--negro);min-height:202px"><svg viewBox="0 0 163 183" width="80"><use href="#r" fill="#F9F9F9"/></svg><span class="cap" style="color:#fff">Sobre negro</span></div>
+      <div class="tile" style="background:var(--azul);min-height:202px"><svg viewBox="0 0 163 183" width="80"><use href="#r" fill="#F9F9F9"/></svg><span class="cap" style="color:#fff">Sobre azul</span></div>
+      <div class="tile" style="background:#fff;border:1px solid var(--n-200);min-height:202px"><svg viewBox="0 0 163 183" width="80"><use href="#r" fill="#080B0C"/></svg><span class="cap">Sobre blanco</span></div>
+      <div class="tile" style="background:var(--lima);min-height:202px"><svg viewBox="0 0 163 183" width="80"><use href="#r" fill="#080B0C"/></svg><span class="cap">Sobre lima (especial)</span></div>
+    </div>
+  </div>
+  <div class="grid3" style="margin-top:24px">
+    <div><h3>Área de respeto</h3><p class="muted">Deja libre alrededor del símbolo al menos el ancho de una pata (25 u). Nada de texto ni bordes dentro de ese espacio.</p></div>
+    <div><h3>Tamaño mínimo</h3><p class="muted">Símbolo solo: 16 px de alto en pantalla, 5 mm impreso. Logotipo completo: 72 px de ancho.</p></div>
+    <div><h3>Colores permitidos</h3><p class="muted">Blanco, negro o azul, siempre de un solo color. La lima solo como fondo, nunca como color del símbolo sobre blanco.</p></div>
+  </div>
+</div></section>
+
+<!-- 03 LOGOTIPO -->
+<section><div class="wrap">
+  <div class="eyebrow"><span>03 · Logotipo</span></div>
+  <h2>La silla abre la palabra</h2>
+  <p class="lead" style="margin-bottom:32px">La R-silla sustituye a la "r" de ritual. El resto va en Outfit Medium, con el interletrado cerrado. La altura de la silla coincide con la de la "l".</p>
+  <div class="grid2">
+    <div class="tile" style="background:#fff;border:1px solid var(--n-200);min-height:300px;flex-direction:column;gap:14px">
+      <div class="word"><svg viewBox="0 0 163 183" height="69"><use href="#r" fill="#080B0C"/></svg><span style="font-size:96px;margin-left:2px">itual</span></div>
+      <p class="muted" style="font-family:var(--font-marca);font-size:15px">administra tu negocio, donde estés</p>
+      <span class="cap">Principal · con lema</span>
+    </div>
+    <div class="tile" style="background:var(--negro);min-height:300px">
+      <div class="word"><svg viewBox="0 0 163 183" height="69"><use href="#r" fill="#F9F9F9"/></svg><span style="font-size:96px;margin-left:2px;color:var(--blanco)">itual</span></div>
+      <span class="cap" style="color:#fff">Negativo</span>
+    </div>
+  </div>
+  <div class="grid3" style="margin-top:24px">
+    <div class="tile" style="background:var(--azul);min-height:180px">
+      <div class="word"><svg viewBox="0 0 163 183" height="37"><use href="#r" fill="#F9F9F9"/></svg><span style="font-size:52px;margin-left:1px;color:var(--blanco)">itual</span></div>
+    </div>
+    <div class="tile" style="background:var(--n-100);min-height:180px;flex-direction:column;gap:8px">
+      <span style="font-family:var(--font-marca);font-weight:500;font-size:40px;letter-spacing:-.03em">ritual.</span>
+      <span class="cap">Texto corrido: "ritual." en minúsculas con punto</span>
+    </div>
+    <div class="tile" style="background:var(--n-100);min-height:180px">
+      <p class="muted" style="font-size:14px;max-width:260px">En frases se escribe <b style="color:var(--negro)">ritual.</b>, siempre en minúscula y con punto final, aunque inicie oración.</p>
+    </div>
+  </div>
+</div></section>
+
+<!-- 04 ICONO -->
+<section><div class="wrap">
+  <div class="eyebrow"><span>04 · Icono de app</span></div>
+  <div class="grid2" style="align-items:center">
+    <div>
+      <h2>Azul, cuadrado y con la silla al centro</h2>
+      <p class="lead">Es lo primero que la gente ve en su pantalla de inicio. Fondo azul de marca, esquinas al 22%, la R-silla blanca ligeramente abajo del centro óptico para que se sienta apoyada.</p>
+      <p class="muted" style="margin-top:16px">Archivo: <span class="mono">brand/app-icon.svg</span></p>
+    </div>
+    <div style="display:flex;gap:28px;align-items:flex-end;justify-content:center;background:var(--negro);border-radius:var(--r-lg);padding:56px 24px;background-image:radial-gradient(circle at 50% 45%,rgba(0,103,255,.35),transparent 55%)">
+      <div style="text-align:center"><img src="app-icon.svg" width="120" height="120" alt="Icono de ritual." style="border-radius:22%;box-shadow:0 20px 40px rgba(0,103,255,.35)"/><p style="color:#fff;font-size:13px;margin-top:10px">ritual.</p></div>
+      <div style="text-align:center"><img src="app-icon.svg" width="64" height="64" alt=""/><p style="color:#fff;font-size:11px;margin-top:8px">64</p></div>
+      <div style="text-align:center"><img src="app-icon.svg" width="32" height="32" alt=""/><p style="color:#fff;font-size:11px;margin-top:8px">32</p></div>
+      <div style="text-align:center"><img src="app-icon.svg" width="16" height="16" alt=""/><p style="color:#fff;font-size:11px;margin-top:8px">16</p></div>
+    </div>
+  </div>
+</div></section>
+
+<!-- 05 COLOR -->
+<section><div class="wrap">
+  <div class="eyebrow"><span>05 · Color</span></div>
+  <h2>Tres colores y un acento</h2>
+  <p class="lead" style="margin-bottom:32px">Azul para actuar, negro y blanco para todo lo demás. La lima es el acento: se usa poco, para lo que hay que celebrar (una meta cumplida, una venta, "Pagado").</p>
+  <div class="grid4">
+    <div class="sw" style="background:var(--azul);color:var(--blanco)"><b>Azul</b><div class="mono">HEX #0067FF<br/>RGB 0 103 255<br/>HSL 216 100 50<span class="ratio" style="display:table">Blanco encima 4.8:1 · AA</span></div></div>
+    <div class="sw" style="background:var(--negro);color:var(--blanco)"><b>Negro</b><div class="mono">HEX #080B0C<br/>RGB 8 11 12<br/>HSL 195 20 4<span class="ratio" style="display:table">Blanco encima 19:1 · AAA</span></div></div>
+    <div class="sw" style="background:var(--blanco);color:var(--negro);border:1px solid var(--n-200)"><b>Blanco</b><div class="mono">HEX #F9F9F9<br/>RGB 249 249 249<br/>HSL 0 0 98<span class="ratio" style="display:table">Fondo claro principal</span></div></div>
+    <div class="sw" style="background:var(--lima);color:var(--negro)"><b>Lima</b><div class="mono">HEX #C8F25A<br/>RGB 200 242 90<br/>HSL 77 86 65<span class="ratio" style="display:table">Negro encima 15:1 · AAA</span></div></div>
+  </div>
+  <div class="grid2" style="margin-top:24px">
+    <div>
+      <h3>Proporción de uso</h3>
+      <div style="display:flex;height:40px;border-radius:10px;overflow:hidden;margin-top:12px">
+        <div style="flex:55;background:var(--blanco);border:1px solid var(--n-200)"></div><div style="flex:30;background:var(--negro)"></div><div style="flex:12;background:var(--azul)"></div><div style="flex:3;background:var(--lima)"></div>
+      </div>
+      <p class="muted" style="margin-top:10px;font-size:14px">Blanco 55 · Negro 30 · Azul 12 · Lima 3</p>
+    </div>
+    <div>
+      <h3>Azul en modo oscuro</h3>
+      <p class="muted" style="font-size:14px">El azul de marca sobre negro solo da 4.1:1. Para textos y bordes en modo oscuro usa <span class="mono">#3D8BFF</span> (6:1). Los botones siguen en <span class="mono">#0067FF</span> con texto blanco.</p>
+    </div>
+  </div>
+  <div class="neutros">
+    <div style="background:#F9F9F9">50</div><div style="background:#EFF0F1">100</div><div style="background:#DDDFE1">200</div><div style="background:#9AA0A4">400</div><div style="background:#5D6468;color:#fff">600</div><div style="background:#1C2124;color:#fff">800</div><div style="background:#111517;color:#fff">900</div><div style="background:#080B0C;color:#fff">950</div>
+  </div>
+  <div style="display:flex;gap:10px;margin-top:12px;font-size:13px;flex-wrap:wrap">
+    <span class="tag" style="background:#16A34A;color:#fff">Listo #16A34A</span><span class="tag" style="background:#F59E0B">Aviso #F59E0B</span><span class="tag" style="background:#E5484D;color:#fff">Error #E5484D</span><span class="tag" style="background:var(--azul);color:#fff">Info = Azul</span>
+  </div>
+</div></section>
+
+<!-- 06 TIPOGRAFÍA -->
+<section><div class="wrap">
+  <div class="eyebrow"><span>06 · Tipografía</span></div>
+  <h2>Dos familias, gratis y con licencia abierta</h2>
+  <div class="grid2" style="margin-top:32px">
+    <div class="spec">
+      <p class="muted" style="font-size:13px">Marca y títulos</p>
+      <p class="aa">Aa</p>
+      <h3 style="font-size:28px;margin-top:12px">Outfit</h3>
+      <p class="muted">Geométrica y redonda, como la R-silla. Para el logotipo, títulos, números grandes y material de redes. Pesos: Light 300, Regular 400, Medium 500.</p>
+    </div>
+    <div class="spec">
+      <p class="muted" style="font-size:13px">Texto de la app</p>
+      <p class="aa" style="font-family:var(--font-texto);letter-spacing:-.05em">Aa</p>
+      <h3 style="font-size:28px;margin-top:12px">Inter</h3>
+      <p class="muted">Hecha para pantallas: se lee bien pequeña, en tablas, montos y formularios. Pesos: 400, 500, 600.</p>
+    </div>
+  </div>
+  <div class="spec" style="margin-top:24px">
+    <p style="font-family:var(--font-marca);font-size:49px;letter-spacing:-.03em;line-height:1.1">$12,480 vendidos hoy</p>
+    <p style="font-family:var(--font-marca);font-size:31px;letter-spacing:-.02em;margin-top:12px">Tus citas de esta semana</p>
+    <p style="font-family:var(--font-texto);font-size:16px;margin-top:12px;max-width:620px;color:var(--n-600)">Registra una venta en dos toques, cobra en efectivo o con tarjeta y haz tu corte de caja al final del día. Todo queda guardado en la nube.</p>
+    <p class="mono muted" style="margin-top:16px">Escala 1.25 · 12 · 14 · 16 · 20 · 25 · 31 · 39 · 49</p>
+  </div>
+</div></section>
+
+<!-- 07 VOZ -->
+<section><div class="wrap">
+  <div class="eyebrow"><span>07 · Cómo hablamos</span></div>
+  <h2>Como alguien de confianza que sabe de negocios</h2>
+  <div class="grid3" style="margin-top:24px">
+    <div><h3>Claro antes que técnico</h3><p class="muted">Decimos "lo que te deben", no "cuentas por cobrar".</p></div>
+    <div><h3>Tranquilo antes que urgente</h3><p class="muted">Nada de alarmas ni signos de exclamación por todo. Si algo falla, decimos qué pasó y qué hacer.</p></div>
+    <div><h3>De tú, siempre</h3><p class="muted">Hablamos de tú y en corto. Una idea por frase.</p></div>
+  </div>
+  <div class="grid2" style="margin-top:32px">
+    <div><h3>Sí decimos</h3><span class="tag">tu negocio</span><span class="tag">vender</span><span class="tag">cobrar</span><span class="tag">lo que te deben</span><span class="tag">corte de caja</span><span class="tag">citas</span><span class="tag">listo</span><span class="tag">donde estés</span><span class="tag">en orden</span><span class="tag">a la mano</span></div>
+    <div><h3>No decimos</h3><span class="tag no">solución integral</span><span class="tag no">disruptivo</span><span class="tag no">potencia</span><span class="tag no">sinergia</span><span class="tag no">cuentas por cobrar</span><span class="tag no">usuario</span><span class="tag no">transacción</span><span class="tag no">¡¡increíble!!</span><span class="tag no">error fatal</span><span class="tag no">ecosistema</span></div>
+  </div>
+  <div style="margin-top:32px">
+    <h3>Antes y después</h3>
+    <p class="muted" style="font-size:13px;margin-top:12px">Sitio web</p>
+    <div class="voice-row"><div class="bad">La solución integral que potencia la gestión de tu negocio.</div><div class="good">Ventas, citas y dinero de tu negocio, en un solo lugar. Siempre hay una silla.</div></div>
+    <p class="muted" style="font-size:13px;margin-top:16px">Bienvenida</p>
+    <div class="voice-row"><div class="bad">¡Felicidades! Tu cuenta ha sido creada exitosamente.</div><div class="good">Listo, ya tienes tu lugar. Cuéntanos qué tipo de negocio tienes y te mostramos solo lo que te sirve.</div></div>
+    <p class="muted" style="font-size:13px;margin-top:16px">Error</p>
+    <div class="voice-row"><div class="bad">Error 500: no se pudo procesar la transacción.</div><div class="good">No se pudo guardar la venta en la nube. Ya quedó en tu dispositivo y se sube sola cuando vuelva el internet.</div></div>
+  </div>
+</div></section>
+
+<!-- 08 APLICACIONES -->
+<section><div class="wrap">
+  <div class="eyebrow"><span>08 · En la app</span></div>
+  <h2>Así se ve aplicada</h2>
+  <p class="lead" style="margin-bottom:40px">Modo oscuro por defecto. El azul marca la acción principal de cada pantalla (una sola por pantalla) y la lima aparece solo cuando algo sale bien.</p>
+  <div style="display:flex;gap:40px;justify-content:center;flex-wrap:wrap">
+    <div class="phone"><div class="screen">
+      <div style="padding:22px 18px 10px;display:flex;align-items:center;gap:10px"><img src="app-icon.svg" width="28" height="28" alt="" style="border-radius:22%"/><span style="font-family:var(--font-marca);font-weight:500;font-size:17px">Panadería La Espiga</span></div>
+      <div style="padding:6px 18px"><p style="font-size:12px;color:var(--n-400)">Hoy · 48 ventas</p><p style="font-family:var(--font-marca);font-size:38px;letter-spacing:-.03em;margin-top:2px">$3,240</p>
+        <span style="display:inline-block;background:var(--lima);color:var(--negro);font-size:11px;font-weight:600;border-radius:99px;padding:3px 9px;margin-top:6px">+18% vs ayer</span></div>
+      <div style="padding:14px 18px;display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div class="kpi"><p style="font-size:11px;color:var(--n-400)">Efectivo</p><p style="font-family:var(--font-marca);font-size:20px;margin-top:4px">$2,110</p></div>
+        <div class="kpi"><p style="font-size:11px;color:var(--n-400)">Tarjeta</p><p style="font-family:var(--font-marca);font-size:20px;margin-top:4px">$1,130</p></div>
+      </div>
+      <div style="padding:0 18px;flex:1"><p style="font-size:12px;color:var(--n-400);margin-bottom:8px">Lo más vendido</p>
+        <div style="display:flex;justify-content:space-between;font-size:13px;padding:7px 0;border-bottom:1px solid var(--n-800)"><span>Concha de vainilla</span><span style="color:var(--n-400)">64</span></div>
+        <div style="display:flex;justify-content:space-between;font-size:13px;padding:7px 0;border-bottom:1px solid var(--n-800)"><span>Bolillo</span><span style="color:var(--n-400)">120</span></div>
+        <div style="display:flex;justify-content:space-between;font-size:13px;padding:7px 0"><span>Café americano</span><span style="color:var(--n-400)">22</span></div></div>
+      <div style="padding:14px 18px 20px"><div class="btn" style="background:var(--azul);color:#fff">Vender</div></div>
+    </div></div>
+
+    <div class="phone" style="background:#DDDFE1"><div class="screen" style="background:var(--blanco);color:var(--negro)">
+      <div style="padding:22px 18px 6px"><p style="font-size:12px;color:var(--n-600)">Martes 16 de diciembre</p><p style="font-family:var(--font-marca);font-weight:500;font-size:26px;letter-spacing:-.02em">Tus citas de hoy</p></div>
+      <div style="padding:10px 18px;display:flex;flex-direction:column;gap:10px;flex:1">
+        <div style="background:#fff;border:1px solid var(--n-200);border-radius:14px;padding:14px;border-left:4px solid var(--azul)"><p style="font-size:12px;color:var(--n-600)">10:00 · Sesión individual</p><p style="font-weight:600;margin-top:2px">Mariana López</p><p style="font-size:12px;color:var(--error);margin-top:6px">Falta $600</p></div>
+        <div style="background:#fff;border:1px solid var(--n-200);border-radius:14px;padding:14px;border-left:4px solid var(--azul)"><p style="font-size:12px;color:var(--n-600)">13:30 · Paquete familiar</p><p style="font-weight:600;margin-top:2px">Familia Ruiz</p><span style="display:inline-block;background:var(--lima);font-size:11px;font-weight:600;border-radius:99px;padding:3px 9px;margin-top:6px">Pagado</span></div>
+        <div style="background:#fff;border:1px solid var(--n-200);border-radius:14px;padding:14px;border-left:4px solid var(--n-200)"><p style="font-size:12px;color:var(--n-600)">17:00 · Retoque</p><p style="font-weight:600;margin-top:2px">Andrea M.</p></div>
+      </div>
+      <div style="padding:14px 18px 20px;display:flex;gap:8px"><div class="btn" style="flex:1;border:1px solid var(--n-200)">Cobrar</div><div class="btn" style="flex:1;background:var(--azul);color:#fff">Nueva cita</div></div>
+    </div></div>
+  </div>
+</div></section>
+
+<!-- 09 USOS INCORRECTOS -->
+<section><div class="wrap">
+  <div class="eyebrow"><span>09 · Así no</span></div>
+  <h2>Usos incorrectos</h2>
+  <div class="grid4" style="margin-top:32px">
+    <div class="tile dont" style="background:#fff;border:1px solid var(--n-200);min-height:200px"><span class="xmark">×</span><svg viewBox="0 0 163 183" width="70" style="transform:scaleX(1.5)"><use href="#r" fill="#080B0C"/></svg><span class="cap">No deformar</span></div>
+    <div class="tile dont" style="background:#fff;border:1px solid var(--n-200);min-height:200px"><span class="xmark">×</span><svg viewBox="0 0 163 183" width="70"><defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#C8F25A"/><stop offset="1" stop-color="#0067FF"/></linearGradient></defs><use href="#r" fill="url(#g)"/></svg><span class="cap">Sin degradados</span></div>
+    <div class="tile dont" style="background:#fff;border:1px solid var(--n-200);min-height:200px"><span class="xmark">×</span><svg viewBox="0 0 163 183" width="70" style="transform:rotate(-14deg)"><use href="#r" fill="#080B0C"/></svg><span class="cap">No girar</span></div>
+    <div class="tile dont" style="background:var(--lima);min-height:200px"><span class="xmark">×</span><svg viewBox="0 0 163 183" width="70"><use href="#r" fill="#0067FF"/></svg><span class="cap">Azul sobre lima</span></div>
+  </div>
+</div></section>
+
+<footer><div class="wrap" style="display:flex;justify-content:space-between;align-items:flex-end;gap:24px;flex-wrap:wrap">
+  <div class="word"><svg viewBox="0 0 163 183" height="33"><use href="#r" fill="#F9F9F9"/></svg><span style="font-size:46px;margin-left:1px;color:var(--blanco)">itual</span></div>
+  <p style="opacity:.6;font-size:13px">Archivos en <span class="mono">brand/</span>: r-silla.svg · r-silla-blanco.svg · app-icon.svg · wordmark.svg · tokens.css · brandbook.md</p>
+</div></footer>
+</body>
+</html>
