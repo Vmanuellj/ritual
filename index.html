@@ -3136,7 +3136,7 @@ const PageSales = ({com,setTab,biz,profile}) => {
       <div class="card" style="padding:16px 18px;margin-top:16px">
         <div class="rowx" style="justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px">
           <div><b style="font-size:14px">Productos vendidos</b><p class="tiny" style="text-transform:none">${perLabel}</p></div>
-          <div class="seg">${[['dia','Día'],['semana','Semana'],['mes','Mes']].map(([k,l])=>html`<button class=${per===k?'on':''} onClick=${()=>setPer(k)}>${l}</button>`)}</div>
+          <div class="seg">${[['dia','D','Día'],['semana','S','Semana'],['mes','M','Mes']].map(([k,l,t])=>html`<button class=${per===k?'on':''} onClick=${()=>setPer(k)} title=${t} aria-label=${t} style="min-width:34px">${l}</button>`)}</div>
         </div>
         ${per!=='dia'&&pList===null ? html`<p class="muted" style="padding:8px 0">Cargando…</p>`
           : prodRows.length===0 ? html`<p class="muted" style="padding:8px 0">Sin productos vendidos en este periodo.</p>`
