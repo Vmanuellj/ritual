@@ -631,6 +631,114 @@ body:has(.modal-bg) .theme-flip,body:has(.sidebar.open) .theme-flip{opacity:0;po
 })();
 </script>
 
+<style id="armonia">
+/* ═══ Armonía de color · una sola paleta para toda la app ═══
+   Neutros cálidos (un solo gris en toda la app)
+   Azul #0067FF = la acción principal de cada pantalla (y nada más)
+   Lima #C8F25A = solo lo positivo (Pagado, ▲), siempre con texto oscuro
+   Ámbar / rojo = avisos y errores, en tono suave
+   Sombras: una sola escala neutra, sin sombras de color */
+:root{
+  --blue:#0067FF; --blue-hover:#0058DB; --lime:#C8F25A;
+  --bg:#0C0C0B; --side:#0C0C0B;
+  --surface:#171716; --surface-2:#1F1F1D; --line:rgba(255,255,255,.08); --edge:rgba(255,255,255,.08);
+  --ink:#F2F2EE; --ink-2:#A6A6A0; --ink-3:#7A7A74;
+  --pink:var(--ink); --pink-deep:var(--ink); --pink-soft:rgba(255,255,255,.06); --g1:var(--ink); --g2:var(--ink);
+  --violet:var(--ink-2); --violet-soft:rgba(255,255,255,.06); --violet-ink:var(--ink); --violet-bar:rgba(255,255,255,.22);
+  --pill:var(--ink); --pill-ink:var(--bg); --sel:rgba(255,255,255,.06); --mute:rgba(255,255,255,.06);
+  --c-inc:var(--ink); --c-exp:rgba(255,255,255,.26);
+  --good:#C8F25A; --good-soft:rgba(200,242,90,.14);
+  --warn:#E0B44C; --warn-soft:rgba(224,180,76,.12);
+  --bad:#F0736F; --bad-soft:rgba(240,115,111,.12); --bad-line:rgba(240,115,111,.24);
+  --btn-bg:var(--blue); --on-acc:#FFFFFF; --btn-glow:none;
+  --gl-bg:rgba(255,255,255,.045); --gl-bg-2:rgba(255,255,255,.05); --gl-line:rgba(255,255,255,.08); --gl-hi:rgba(255,255,255,.06);
+  --e1:0 1px 2px rgba(0,0,0,.25), 0 8px 24px rgba(0,0,0,.22);
+  --e2:0 24px 60px rgba(0,0,0,.45);
+  --gl-shadow:var(--e1); --pop:var(--e2); --shadow:none;
+  --scrim:rgba(0,0,0,.5);
+  --blob-a:rgba(255,255,255,.045); --blob-b:rgba(255,255,255,.02); --blob-c:rgba(0,103,255,.06);
+  --grain-op:.05; --grain-inv:0;
+  --feat-bg:#F2F2EE; --feat-ink:#111110; --feat-mute:#5F605A;
+}
+:root[data-theme="rosa"]{
+  --bg:#ECECE8; --side:#ECECE8;
+  --surface:#F7F7F4; --surface-2:#F0F0EC; --line:rgba(17,17,16,.08); --edge:rgba(17,17,16,.08);
+  --ink:#111110; --ink-2:#55564F; --ink-3:#76776F;
+  --pink-soft:rgba(17,17,16,.05); --violet-soft:rgba(17,17,16,.05); --violet-bar:rgba(17,17,16,.2);
+  --sel:rgba(17,17,16,.05); --mute:rgba(17,17,16,.05);
+  --c-exp:rgba(17,17,16,.2);
+  --good:#1F3300; --good-soft:#C8F25A;
+  --warn:#7A5200; --warn-soft:#F4E7C4;
+  --bad:#B3332E; --bad-soft:#F6E2E0; --bad-line:#EBC4C1;
+  --gl-bg:rgba(255,255,255,.62); --gl-bg-2:rgba(255,255,255,.7); --gl-line:rgba(17,17,16,.07); --gl-hi:rgba(255,255,255,.9);
+  --e1:0 1px 2px rgba(17,17,16,.04), 0 6px 20px rgba(17,17,16,.05);
+  --e2:0 24px 60px rgba(17,17,16,.16);
+  --scrim:rgba(17,17,16,.28);
+  --blob-a:rgba(255,255,255,.95); --blob-b:rgba(17,17,16,.035); --blob-c:rgba(0,103,255,.05);
+  --grain-op:.05; --grain-inv:1;
+  --feat-bg:#111110; --feat-ink:#F7F7F4; --feat-mute:#A3A49D;
+}
+/* Fondo: neutro con luz suave arriba y grano fino (sin manchas de color) */
+body{background:
+  radial-gradient(1100px 700px at 12% -10%, var(--blob-a), transparent 62%),
+  radial-gradient(900px 700px at 100% 110%, var(--blob-b), transparent 60%),
+  radial-gradient(700px 520px at 85% -5%, var(--blob-c), transparent 65%),
+  var(--bg)!important;background-attachment:fixed!important;}
+
+/* Superficies de vidrio: un solo borde y una sola sombra */
+.card,.prod-btn,.sidebar>div:nth-child(3),.pos-cart,.fab-menu{
+  background:var(--gl-bg)!important;border:1px solid var(--gl-line)!important;
+  box-shadow:inset 0 1px 0 var(--gl-hi),var(--e1)!important;}
+.btn-g,.seg,.sidebar>button,.theme-flip{background:var(--gl-bg)!important;border:1px solid var(--gl-line)!important;box-shadow:inset 0 1px 0 var(--gl-hi)!important;}
+.modal-box{border:1px solid var(--gl-line)!important;box-shadow:var(--e2)!important;}
+:root[data-theme="rosa"] .modal-box{background:rgba(250,250,247,.9)!important;}
+:root:not([data-theme="rosa"]) .modal-box{background:rgba(23,23,22,.92)!important;}
+.modal-bg{background:var(--scrim)!important;}
+input,textarea,select,.modal-box input,.modal-box textarea,.modal-box select{background:var(--gl-bg-2)!important;border:1px solid var(--gl-line)!important;box-shadow:none!important;}
+input:focus,textarea:focus,select:focus{border-color:var(--blue)!important;box-shadow:0 0 0 3px rgba(0,103,255,.15)!important;outline:none;}
+.prod-btn:hover{box-shadow:inset 0 1px 0 var(--gl-hi),var(--e1),0 0 0 1.5px var(--ink-3)!important;}
+
+/* Acción principal: azul plano, sin resplandor de color */
+.btn-p,.fab{background:var(--blue)!important;color:#fff!important;border-color:transparent!important;box-shadow:0 1px 2px rgba(0,0,0,.12)!important;}
+.btn-p:hover,.fab:hover{background:var(--blue-hover)!important;}
+.btn-p svg,.fab svg{stroke:#fff!important;color:#fff!important;}
+.btn-p:disabled{background:var(--mute)!important;color:var(--ink-3)!important;box-shadow:none!important;}
+.btn-p:disabled svg{stroke:var(--ink-3)!important;}
+.btn-d{background:transparent!important;color:var(--bad)!important;border:1px solid var(--bad-line)!important;box-shadow:none!important;}
+
+/* Tarjeta destacada: el inverso del fondo, sólido */
+.home2 .kpis>.card:first-child{background:var(--feat-bg)!important;color:var(--feat-ink)!important;border-color:transparent!important;box-shadow:var(--e1)!important;}
+.home2 .kpis>.card:first-child *{color:inherit;}
+.home2 .kpis>.card:first-child .tiny,.home2 .kpis>.card:first-child .muted,.home2 .kpis>.card:first-child .lbl{color:var(--feat-mute)!important;}
+
+/* Etiquetas: mismo tamaño, tonos suaves y texto legible */
+.badge{border:0!important;font-weight:600;}
+.b-good{background:var(--good-soft)!important;color:var(--good)!important;}
+:root:not([data-theme="rosa"]) .b-good{color:var(--lime)!important;}
+.b-warn{background:var(--warn-soft)!important;color:var(--warn)!important;}
+.b-bad{background:var(--bad-soft)!important;color:var(--bad)!important;}
+.b-mute,.b-pink,.b-violet{background:var(--mute)!important;color:var(--ink-2)!important;}
+
+/* Iconos de tarjetas y puntos: neutros */
+.chip,.chip.kpi-ic{background:var(--mute)!important;border:0!important;}
+.chip svg{stroke:var(--ink-2)!important;}
+.home2 .kpis>.card:first-child .chip{background:rgba(127,127,127,.2)!important;}
+.home2 .kpis>.card:first-child .chip svg{stroke:currentColor!important;}
+
+/* Calendario: hoy en tinta, puntos de cita en azul (lo que se toca) */
+.cal-num.today,.cal-day.today .cal-num{box-shadow:none!important;}
+.cal-chip{background:var(--mute)!important;color:var(--ink)!important;border:0!important;border-left:2px solid var(--blue)!important;}
+@media(max-width:767px){.cal-chip{background:var(--blue)!important;border:0!important;}}
+
+/* Gráfica: ingresos en tinta, gastos en gris, sin fondos de color */
+.bar{box-shadow:none!important;}
+
+/* Barras de avance */
+.prog-track{background:var(--mute)!important;}
+
+/* Selección de texto */
+::selection{background:rgba(0,103,255,.22);color:inherit;}
+</style>
 </head>
 <body>
 <div id="root" style="position:relative;z-index:1;min-height:100vh;"></div>
@@ -688,6 +796,8 @@ const apptPaid = (txns,id) => txns.filter(t=>t.apptId===id&&t.type==='income').r
 const apptCur = a => (a&&a.cur)||APP.mainCur||'MXN';
 const fA = (v,a) => fmtCur(v,apptCur(a));
 const apptOwed = (txns,a) => a.status==='cancelada' ? 0 : Math.max(0,(Number(a.price)||0)-apptPaid(txns,a.id));
+const viewCur = () => APP.multi ? (APP.workCur||APP.mainCur||'MXN') : (APP.mainCur||'MXN');
+const fmtV = v => { const c=viewCur(), m=APP.mainCur||'MXN'; if(c===m) return fmtMoney(v); const r=rateOf(c); return r ? fmtCur((Number(v)||0)/r,c) : fmtMoney(v); };
 const toMain = (v,cur) => (Number(v)||0)*(rateOf(cur||APP.mainCur)||0);
 const apptOwedMain = (txns,a) => toMain(apptOwed(txns,a),apptCur(a));
 // Movimiento de ingreso en la moneda "cur" (con su equivalente en la moneda principal)
@@ -1742,7 +1852,7 @@ const PageFinance = ({db,put}) => {
   const inP = cf==='todas' ? allP : allP.filter(t=>tc(t)===cf);
   const sumC = (l,tp) => l.filter(t=>t.type===tp).reduce((s,t)=>s+(Number(t.amountCur!=null?t.amountCur:t.amount)||0),0);
   const inc = cf==='todas'?sum(inP,'income'):sumC(inP,'income'), exp = cf==='todas'?sum(inP,'expense'):sumC(inP,'expense'), bal = inc-exp;
-  const money = v => cf==='todas'?fmtMoney(v):fmtCur(v,cf);
+  const money = v => cf==='todas'?fmtV(v):fmtCur(v,cf);
   const list = inP.filter(t=>kind==='todos'||t.type===kind).sort((a,b)=>b.date.localeCompare(a.date));
   // Cuentas (Ajustes → Monedas) y cambios de moneda entre ellas
   const accs = APP.multi ? (APP.accounts||[]) : [];
@@ -1805,7 +1915,7 @@ const PageFinance = ({db,put}) => {
             <b class="num" style=${{color:b<0?'var(--bad)':'inherit'}}>${fmtCur(b,a.cur)}</b>
           </div>`; })}
         ${accs.length>0&&html`<div class="rowx" style="justify-content:space-between;padding:10px 0 2px;border-top:1px solid var(--line);margin-top:4px">
-          <span class="muted">Total en ${main}${missingRate?' (sin las cuentas que no tienen tipo de cambio)':''}</span><b class="num">${fmtMoney(totalMain)}</b></div>`}
+          <span class="muted">Total en ${viewCur()}${missingRate?' (sin las cuentas que no tienen tipo de cambio)':''}</span><b class="num">${fmtV(totalMain)}</b></div>`}
         ${fxs.length>0&&html`<p class="lbl" style="margin-top:14px">Cambios de moneda</p>
           ${[...fxs].sort((a,b)=>(b.date||'').localeCompare(a.date||'')).slice(0,5).map(x=>html`
             <div class="list-row" style="cursor:pointer" onClick=${()=>setXf({...x,fromAmt:String(x.fromAmt),toAmt:String(x.toAmt)})}>
@@ -1828,7 +1938,7 @@ const PageFinance = ({db,put}) => {
         <div style="margin-bottom:16px">
           <div style="display:flex;justify-content:space-between;margin-bottom:6px;padding:0 4px">
             <span class="muted" style="font-weight:600;text-transform:capitalize">${day===today?'Hoy':fmtDate(day)}</span>
-            <span class="tiny num">${fmtMoney(sum(ts,'income')-sum(ts,'expense'))}</span>
+            <span class="tiny num">${cf==='todas'?fmtV(sum(ts,'income')-sum(ts,'expense')):money(sum(ts,'income')-sum(ts,'expense'))}</span>
           </div>
           <div class="card" style="padding:4px 16px">
             ${ts.map(t=>html`
@@ -1840,7 +1950,7 @@ const PageFinance = ({db,put}) => {
                 </div>
                 ${t.cur&&t.cur!==main
                   ?html`<div style="text-align:right;flex-shrink:0"><p class="num" style="font-size:14px;font-weight:700">${t.type==='income'?'+':'−'}${fmtCur(t.amountCur,t.cur)}</p><p class="tiny num">≈ ${fmtMoney(t.amount)} · TC ${fmtRate(t.rate)}</p></div>`
-                  :html`<p class="num" style="font-size:14px;font-weight:700;flex-shrink:0">${t.type==='income'?'+':'−'}${fmtMoney(t.amount)}</p>`}
+                  :html`<div style="text-align:right;flex-shrink:0"><p class="num" style="font-size:14px;font-weight:700">${t.type==='income'?'+':'−'}${fmtMoney(t.amount)}</p>${viewCur()!==main&&rateOf(viewCur())?html`<p class="tiny num">≈ ${fmtV(t.amount)}</p>`:''}</div>`}
                 ${t.virtual?html`<button class="icon-btn" onClick=${()=>act.goSales(t.date)} aria-label="Ver ventas del día"><${Ic} n="right" s=${14}/></button>`
                   :html`<button class="icon-btn" onClick=${()=>act.editTxn(t)} aria-label="Editar"><${Ic} n="edit" s=${14}/></button>`}
               </div>`)}
@@ -2965,6 +3075,23 @@ const PageSales = ({com,setTab,biz,profile}) => {
   const move = n => setDay(dKey(addDays(new Date(day+'T12:00:00'),n)));
   const hasPos = planOf().tabs.includes('pos');
   const cur = view && (all.find(x=>x.id===view.id)||view);
+  // Productos vendidos: día, semana (lun–dom) o mes del día elegido
+  const [per,setPer] = useState('dia');
+  const [pList,setPList] = useState(null);
+  const dd = new Date(day+'T12:00:00');
+  const wkFrom = dKey(addDays(dd,-((dd.getDay()+6)%7))), wkTo = dKey(addDays(new Date(wkFrom+'T12:00:00'),6));
+  const moFrom = day.slice(0,8)+'01', moTo = dKey(new Date(dd.getFullYear(),dd.getMonth()+1,0,12));
+  const [pFrom,pTo] = per==='semana'?[wkFrom,wkTo]:per==='mes'?[moFrom,moTo]:[day,day];
+  useEffect(()=>{
+    if(per==='dia'){ setPList(null); return; }
+    let dead=false; setPList(null);
+    salesApi.range(pFrom,pTo).then(l=>{ if(!dead) setPList(l); }).catch(()=>{ if(!dead) setPList([]); });
+    return ()=>{ dead=true; };
+  },[per,pFrom,pTo,com.ver]);
+  const pSales = (per==='dia'?all:(pList||[])).filter(s=>s.status==='ok'&&(!bf||s.branch===bf));
+  const prodRows = Object.values(pSales.reduce((m,s)=>{ (s.items||[]).forEach(i=>{ const k=i.pid||i.name; const x=m[k]||(m[k]={name:i.name,qty:0,amt:0});
+      x.qty+=Number(i.qty)||0; x.amt+=(Number(i.qty)||0)*(Number(i.price)||0); }); return m; },{})).sort((a,b)=>b.qty-a.qty||b.amt-a.amt);
+  const perLabel = per==='dia'?(day===today?'hoy':fmtDate(day)):per==='semana'?`del ${fmtDate(wkFrom)} al ${fmtDate(wkTo)}`:new Date(day+'T12:00:00').toLocaleDateString('es-MX',{month:'long',year:'numeric'});
   return html`
     <div class="page fade-up">
       <div class="page-header">
@@ -2986,14 +3113,14 @@ const PageSales = ({com,setTab,biz,profile}) => {
         ${com.branches.length>1&&html`<select value=${bf} onChange=${e=>setBf(e.target.value)} style="width:auto;min-height:32px;font-size:12px"><option value="">Todas las sucursales</option>${com.branches.map(b=>html`<option value=${b.id}>${b.name}</option>`)}</select>`}
       </div>
       <div class="kpis">
-        ${[['Vendido',fmtMoney(tot),'receipt'],['Ventas',String(ok.length),'cart'],['Ticket promedio',fmtMoney(ok.length?tot/ok.length:0),'tag'],
-           ['En '+new Date(day+'T12:00:00').toLocaleDateString('es-MX',{month:'long'}),fmtMoney(moTot),'finance']].map(([l,v,i])=>html`
+        ${[['Vendido',fmtV(tot),'receipt'],['Ventas',String(ok.length),'cart'],['Ticket promedio',fmtV(ok.length?tot/ok.length:0),'tag'],
+           ['En '+new Date(day+'T12:00:00').toLocaleDateString('es-MX',{month:'long'}),fmtV(moTot),'finance']].map(([l,v,i])=>html`
           <div class="card" style="padding:14px">
             <div class="rowx" style="gap:8px;margin-bottom:6px"><div class="chip" style="background:var(--good-soft);width:26px;height:26px;border-radius:9px"><${Ic} n=${i} s=${13} c="var(--good)"/></div><span class="muted">${l}</span></div>
             <p class="num" style="font-size:19px;font-weight:700;letter-spacing:-0.3px">${v}</p>
           </div>`)}
       </div>
-      ${Object.values(byPay).some(v=>v>0)&&html`<p class="tiny" style="margin:-4px 0 14px">${Object.entries(byPay).filter(([,v])=>v>0).map(([k,v])=>`${PAY[k]||k} ${fmtMoney(v)}`).join(' · ')}</p>`}
+      ${Object.values(byPay).some(v=>v>0)&&html`<p class="tiny" style="margin:-4px 0 14px">${Object.entries(byPay).filter(([,v])=>v>0).map(([k,v])=>`${PAY[k]||k} ${fmtV(v)}`).join(' · ')}</p>`}
       ${day!==today&&list===null ? html`<p class="muted">Cargando…</p>`
         : shown.length===0 ? html`<${Empty} emo="🧾" title="Sin ventas este día" text=${hasPos?'Cobra desde el punto de venta o registra una venta rápida.':'Registra una venta con el botón de arriba.'}/>`
         : html`<div class="card" style="padding:4px 16px">${shown.map(s=>html`
@@ -3003,8 +3130,22 @@ const PageSales = ({com,setTab,biz,profile}) => {
               <p class="ellip" style=${{fontSize:13,fontWeight:500,textDecoration:s.status==='ok'?'none':'line-through'}}>${saleSummary(s)}</p>
               <p class="tiny ellip">${payLabel(s)}${branchName(com,s.branch)?' · '+branchName(com,s.branch):''}${s.client?' · '+s.client:''}${s.status!=='ok'?' · Cancelada':''}${com.pendIds.has(s.id)?' · Sin subir':''}</p>
             </div>
-            <b class="num" style="font-size:14px">${fmtCur(saleDisp(s).total,saleDisp(s).cur)}</b>
+            <div style="text-align:right;flex-shrink:0"><b class="num" style="font-size:14px">${fmtCur(saleDisp(s).total,saleDisp(s).cur)}</b>
+              ${saleDisp(s).cur!==viewCur()&&rateOf(viewCur())?html`<p class="tiny num">≈ ${fmtV(s.total)}</p>`:''}</div>
           </div>`)}</div>`}
+      <div class="card" style="padding:16px 18px;margin-top:16px">
+        <div class="rowx" style="justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px">
+          <div><b style="font-size:14px">Productos vendidos</b><p class="tiny" style="text-transform:none">${perLabel}</p></div>
+          <div class="seg">${[['dia','Día'],['semana','Semana'],['mes','Mes']].map(([k,l])=>html`<button class=${per===k?'on':''} onClick=${()=>setPer(k)}>${l}</button>`)}</div>
+        </div>
+        ${per!=='dia'&&pList===null ? html`<p class="muted" style="padding:8px 0">Cargando…</p>`
+          : prodRows.length===0 ? html`<p class="muted" style="padding:8px 0">Sin productos vendidos en este periodo.</p>`
+          : html`<div>${prodRows.map(r=>html`<div class="list-row">
+              <b class="num" style="min-width:48px">${fmtQty(Math.round(r.qty*1000)/1000)}</b>
+              <span class="ellip" style="flex:1">${r.name}</span>
+              <span class="num muted">${fmtV(r.amt)}</span></div>`)}
+            <div class="list-row" style="border-bottom:0"><b class="num" style="min-width:48px">${fmtQty(Math.round(prodRows.reduce((a,r)=>a+r.qty,0)*1000)/1000)}</b><b style="flex:1">Total de piezas</b><b class="num">${fmtV(prodRows.reduce((a,r)=>a+r.amt,0))}</b></div></div>`}
+      </div>
       ${cur&&html`<${SaleView} s=${cur} com=${com} biz=${biz} profile=${profile} onClose=${()=>setView(null)}/>`}
     </div>`;
 };
