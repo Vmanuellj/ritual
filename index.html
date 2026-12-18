@@ -2751,6 +2751,7 @@ const payLabel = s => { const ks=Object.keys(s.split||{}).filter(k=>Number(s.spl
 const branchName = (com,id) => com.branches.length>1 ? ((com.branches.find(b=>b.id===id)||{}).name||'') : '';
 const stockKey = (b,p) => b+'|'+p;
 // Vista de una venta en la moneda en que se cobró (s.cur); si no tiene, en la principal.
+const addByCur = (bc,sv,sgn) => { if(!sv.cur) return; const x=bc[sv.cur]||(bc[sv.cur]={cur:0,main:0}); x.cur+=sgn*(Number(sv.totalCur)||0); x.main+=sgn*(Number(sv.total)||0); };
 const saleDisp = s => s&&s.cur&&s.cur!==(APP.mainCur||'MXN') ? {cur:s.cur,total:s.totalCur,split:s.splitCur||{},received:s.receivedCur||0,change:s.changeCur||0,discount:s.discountCur||0,donation:s.donationCur||0,price:i=>i.priceCur!=null?i.priceCur:i.price}
   : {cur:APP.mainCur||'MXN',total:s.total,split:s.split||{},received:s.received||0,change:s.change||0,discount:s.discount||0,donation:s.donation||0,price:i=>i.price};
 const rowToSale = r => ({...(r.data||{}),id:r.id,branch:r.branch,day:r.day,ts:r.created_at,total:Number(r.total)||0,cost:Number(r.cost)||0,pay:r.pay,status:r.status,shift:r.shift||''});
@@ -2790,12 +2791,12 @@ const salesApi = {
   },
   async daily(){
     if(!SUPA_KEY){ const m={};
-      load('sales',[]).filter(s=>s.status==='ok').forEach(s=>{ const k=s.branch+'|'+s.day, r=m[k]||(m[k]={branch:s.branch,day:s.day,total:0,cost:0,n:0,by_pay:{}});
-        r.total+=s.total; r.cost+=s.cost||0; r.n++; Object.entries(s.split||{}).forEach(([p,v])=>{ r.by_pay[p]=(r.by_pay[p]||0)+(Number(v)||0); }); });
+      load('sales',[]).filter(s=>s.status==='ok').forEach(s=>{ const k=s.branch+'|'+s.day, r=m[k]||(m[k]={branch:s.branch,day:s.day,total:0,cost:0,n:0,by_pay:{},by_cur:{}});
+        r.total+=s.total; r.cost+=s.cost||0; r.n++; addByCur(r.by_cur,s,1); Object.entries(s.split||{}).forEach(([p,v])=>{ r.by_pay[p]=(r.by_pay[p]||0)+(Number(v)||0); }); });
       return Object.values(m); }
     let out=[];
     for(let i=0;i<20000;i+=1000){
-      const {data,error}=await sb.from('ritual_sales_daily').select('branch,day,total,cost,n,by_pay').eq('owner',COM.uid).order('day',{ascending:false}).range(i,i+999);
+      const {data,error}=await sb.from('ritual_sales_daily').select('branch,day,total,cost,n,by_pay,by_cur').eq('owner',COM.uid).order('day',{ascending:false}).range(i,i+999);
       if(error) throw error;
       out=out.concat(data.map(r=>({...r,total:Number(r.total)||0,cost:Number(r.cost)||0,n:Number(r.n)||0}))); if(data.length<1000) break;
     }
@@ -3498,8 +3499,8 @@ const App = () => {
   },[pend.length]);
   const bumpDaily = (sv,sgn) => setDaily(d=>{
     const i=d.findIndex(r=>r.branch===sv.branch&&r.day===sv.day);
-    const r=i>=0?{...d[i],by_pay:{...d[i].by_pay}}:{branch:sv.branch,day:sv.day,total:0,cost:0,n:0,by_pay:{}};
-    r.total+=sgn*sv.total; r.cost+=sgn*(sv.cost||0); r.n+=sgn;
+    const r=i>=0?{...d[i],by_pay:{...d[i].by_pay},by_cur:JSON.parse(JSON.stringify(d[i].by_cur||{}))}:{branch:sv.branch,day:sv.day,total:0,cost:0,n:0,by_pay:{},by_cur:{}};
+    r.total+=sgn*sv.total; r.cost+=sgn*(sv.cost||0); r.n+=sgn; addByCur(r.by_cur,sv,sgn);
     Object.entries(sv.split||{}).forEach(([k,v])=>{ r.by_pay[k]=(r.by_pay[k]||0)+sgn*(Number(v)||0); });
     return i>=0?d.map((x,j)=>j===i?r:x):[r,...d];
   });
@@ -3524,8 +3525,15 @@ const App = () => {
     cancelSale:sv=>saveSale({...sv,status:'cancelada',canceledAt:new Date().toISOString()},sv),
     restoreSale:sv=>saveSale({...sv,status:'ok'},{...sv,status:'cancelada'})};
   // Las ventas de cada día entran a Finanzas como un ingreso (solo lectura).
-  const saleTx = isC ? Object.values(daily.reduce((m,r)=>{ const x=m[r.day]||(m[r.day]={id:'sales-'+r.day,type:'income',category:'Ventas',amount:0,date:r.day,n:0,projectId:'',virtual:true}); x.amount+=r.total; x.n+=r.n; return m; },{}))
-      .filter(x=>x.n>0).map(x=>({...x,amount:Math.round(x.amount*100)/100,note:`Ventas del día · ${x.n} venta${x.n===1?'':'s'}`})) : [];
+  const saleTx = isC ? (()=>{ const m={}, main=APP.mainCur||'MXN', r2=v=>Math.round(v*100)/100;
+    daily.forEach(r=>{ let rest=Number(r.total)||0;
+      Object.entries(r.by_cur||{}).forEach(([c,v])=>{ if(!c||c===main) return; const vm=Number(v.main)||0, vc=Number(v.cur)||0; rest-=vm;
+        const x=m[r.day+'|'+c]||(m[r.day+'|'+c]={id:'sales-'+r.day+'-'+c,type:'income',category:'Ventas',amount:0,amountCur:0,cur:c,date:r.day,n:0,projectId:'',virtual:true,
+          accountId:((APP.accounts||[]).find(a=>a.cur===c)||{}).id||''}); x.amount+=vm; x.amountCur+=vc; x.n+=1; });
+      const x=m[r.day]||(m[r.day]={id:'sales-'+r.day,type:'income',category:'Ventas',amount:0,date:r.day,n:0,projectId:'',virtual:true}); x.amount+=rest; x.n+=r.n; });
+    return Object.values(m).filter(x=>x.amount>0.004||x.amountCur>0.004).map(x=>{ const o={...x,amount:r2(x.amount)};
+      if(x.cur){ o.amountCur=r2(x.amountCur); o.rate=o.amountCur?Math.round(o.amount/o.amountCur*10000)/10000:0; o.note='Ventas del día en '+x.cur; }
+      else o.note='Ventas del día'; return o; }); })() : [];
   const dbv = isC ? {...db,txns:[...saleTx,...db.txns]} : db;
   act.flash = flash; act.goSales = d => { act.salesDay=d; go('sales'); };
   // Tipo de negocio: las cuentas que ya tenían datos siguen como Servicios; las nuevas eligen.
