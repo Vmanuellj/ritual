@@ -2751,8 +2751,8 @@ const payLabel = s => { const ks=Object.keys(s.split||{}).filter(k=>Number(s.spl
 const branchName = (com,id) => com.branches.length>1 ? ((com.branches.find(b=>b.id===id)||{}).name||'') : '';
 const stockKey = (b,p) => b+'|'+p;
 // Vista de una venta en la moneda en que se cobró (s.cur); si no tiene, en la principal.
-const saleDisp = s => s&&s.cur&&s.cur!==(APP.mainCur||'MXN') ? {cur:s.cur,total:s.totalCur,split:s.splitCur||{},received:s.receivedCur||0,change:s.changeCur||0,discount:s.discountCur||0,price:i=>i.priceCur!=null?i.priceCur:i.price}
-  : {cur:APP.mainCur||'MXN',total:s.total,split:s.split||{},received:s.received||0,change:s.change||0,discount:s.discount||0,price:i=>i.price};
+const saleDisp = s => s&&s.cur&&s.cur!==(APP.mainCur||'MXN') ? {cur:s.cur,total:s.totalCur,split:s.splitCur||{},received:s.receivedCur||0,change:s.changeCur||0,discount:s.discountCur||0,donation:s.donationCur||0,price:i=>i.priceCur!=null?i.priceCur:i.price}
+  : {cur:APP.mainCur||'MXN',total:s.total,split:s.split||{},received:s.received||0,change:s.change||0,discount:s.discount||0,donation:s.donation||0,price:i=>i.price};
 const rowToSale = r => ({...(r.data||{}),id:r.id,branch:r.branch,day:r.day,ts:r.created_at,total:Number(r.total)||0,cost:Number(r.cost)||0,pay:r.pay,status:r.status,shift:r.shift||''});
 const saleToRow = s => { const {id,branch,day,ts,total,cost,pay,status,shift,...data}=s;
   return {id,owner:COM.uid,branch:branch||'main',day,created_at:ts,total,cost:cost||0,pay:pay||'efectivo',status:status||'ok',shift:shift||null,data}; };
@@ -2815,7 +2815,7 @@ const salesApi = {
 // ── Ticket (80 mm, para impresora de tickets o para mandar por WhatsApp) ──
 const buildTicket = (s,{biz,profile,branchName:bn}) => {
   const P=profile||{}, items=s.items||[], t=pdfTxt;
-  const h = 86 + items.length*10 + (s.discount?6:0) + Object.keys(s.split||{}).length*5 + (s.change?6:0) + (s.client?6:0) + (s.note?10:0);
+  const h = 86 + items.length*10 + (s.discount?6:0) + (s.donation?6:0) + Object.keys(s.split||{}).length*5 + (s.change?6:0) + (s.client?6:0) + (s.note?10:0);
   const lg=LOGO.data?Math.min(18,18*LOGO.h/LOGO.w)+4:0;
   const doc=new JsPDF({unit:'mm',format:[80,Math.max(110,h+lg)]});
   const W=80, L=6, R=W-6; let y=10;
@@ -2833,6 +2833,7 @@ const buildTicket = (s,{biz,profile,branchName:bn}) => {
     if(Number(i.qty)!==1){ doc.setTextColor(120); doc.text(t(`${fmtQty(i.qty)} x ${M(D.price(i))}`),L,y); doc.setTextColor(0); y+=4; } });
   line();
   if(D.discount){ doc.text('Descuento',L,y); doc.text('-'+t(M(D.discount)),R,y,{align:'right'}); y+=5; }
+  if(D.donation){ doc.text(t('Donación'),L,y); doc.text('+'+t(M(D.donation)),R,y,{align:'right'}); y+=5; }
   doc.setFont('helvetica','bold'); doc.setFontSize(11); doc.text('TOTAL',L,y); doc.text(t(M(D.total)),R,y,{align:'right'}); y+=6;
   doc.setFont('helvetica','normal'); doc.setFontSize(8);
   Object.entries(D.split).filter(([,v])=>Number(v)>0).forEach(([k,v])=>{ doc.text(t(PAY[k]||k),L,y); doc.text(t(M(k==='efectivo'&&D.received>v?D.received:v)),R,y,{align:'right'}); y+=4; });
@@ -2880,6 +2881,7 @@ const SaleView = ({s,com,biz,profile,onClose}) => {
         <span class="num muted" style="min-width:34px">${fmtQty(i.qty)}×</span><span class="ellip" style="flex:1">${i.name}</span>
         <b class="num">${M((Number(i.qty)||0)*(Number(D.price(i))||0))}</b></div>`)}</div>
       ${D.discount>0&&html`<div class="rowx" style="justify-content:space-between"><span class="muted">Descuento</span><span class="num">−${M(D.discount)}</span></div>`}
+      ${D.donation>0&&html`<div class="rowx" style="justify-content:space-between"><span class="muted">Donación</span><span class="num">+${M(D.donation)}</span></div>`}
       <div class="rowx" style="justify-content:space-between"><b>Total</b><b class="num" style="font-size:18px">${M(D.total)}</b></div>
       <p class="tiny">${Object.entries(D.split).filter(([,v])=>Number(v)>0).map(([k,v])=>`${PAY[k]||k} ${M(v)}`).join(' · ')}${D.change>0?` · Cambio ${M(D.change)}`:''}${D.cur!==(APP.mainCur||'MXN')?` · ≈ ${fmtMoney(s.total)} (TC ${fmtRate(s.rate)})`:''}${s.client?` · ${s.client}`:''}</p>
       ${s.note&&html`<p class="tiny">${s.note}</p>`}
@@ -3033,7 +3035,7 @@ const PagePos = ({db,com,setTab,biz,profile}) => {
   const [cart,setCart] = useState(()=>load('ritual-cart',[]));
   useEffect(()=>{ save('ritual-cart',cart); },[cart]);
   useEffect(()=>{ setCart(c=>c.filter(x=>(x.cur||main)===saleCur)); },[saleCur]);
-  const [disc,setDisc] = useState(''), [client,setClient] = useState('');
+  const [disc,setDisc] = useState(''), [don,setDon] = useState(''), [client,setClient] = useState('');
   const [more,setMore] = useState(false);
   const [sheet,setSheet] = useState(false), [pay,setPay] = useState(null), [done,setDone] = useState(null), [free,setFree] = useState(null);
   const stockOf = p => Number(com.stock[stockKey(com.branch,p.id)])||0;
@@ -3042,7 +3044,7 @@ const PagePos = ({db,com,setTab,biz,profile}) => {
     if(i>=0) return c.map((x,j)=>j===i?{...x,qty:Math.round((x.qty+qty)*1000)/1000}:x);
     return [...c,{key:uid(),pid:p.id||'',name:p.name,price:p.id?conv(p):Number(p.price)||0,cost:p.id?costMain(p):Number(p.cost)||0,track:!!p.track,qty,cur:saleCur}]; });
   const setLine = (k,v) => setCart(c=>v<=0?c.filter(x=>x.key!==k):c.map(x=>x.key===k?{...x,qty:v}:x));
-  const sub=Math.round(cart.reduce((a,x)=>a+x.qty*x.price,0)*100)/100, dsc=Math.min(sub,Math.max(0,Number(disc)||0)), total=Math.round((sub-dsc)*100)/100;
+  const sub=Math.round(cart.reduce((a,x)=>a+x.qty*x.price,0)*100)/100, dsc=Math.min(sub,Math.max(0,Number(disc)||0)), dn=Math.max(0,Number(don)||0), total=Math.round((sub-dsc+dn)*100)/100;
   const nItems=cart.reduce((a,x)=>a+x.qty,0);
   const ql=q.trim().toLowerCase();
   const list=prods.filter(p=>(!cat||p.cat===cat)&&(!ql||p.name.toLowerCase().includes(ql)||(p.code||'').toLowerCase().includes(ql))).sort((a,b)=>a.name.localeCompare(b.name));
@@ -3054,10 +3056,10 @@ const PagePos = ({db,com,setTab,biz,profile}) => {
     if(saleCur!==main&&!rSale){ act.flash&&act.flash('Falta el tipo de cambio de '+saleCur+' en Ajustes → Monedas y cuentas.'); return; }
     const r=saleCur===main?1:rSale, r2=v=>Math.round((Number(v)||0)*r*100)/100;
     const s={id:uid(),branch:com.branch,day:todayKey(),ts:new Date().toISOString(),items:cart.map(({key,cur,...i})=>saleCur===main?i:{...i,price:r2(i.price),priceCur:i.price}),total:r2(total),
-      cost:Math.round(cart.reduce((a,x)=>a+x.qty*x.cost,0)*100)/100,discount:r2(dsc),pay:pay.method,split:Object.fromEntries(Object.entries(pc.split).map(([k,v])=>[k,r2(v)])),received:r2(pc.received||0),change:r2(pc.change||0),
+      cost:Math.round(cart.reduce((a,x)=>a+x.qty*x.cost,0)*100)/100,discount:r2(dsc),donation:r2(dn),pay:pay.method,split:Object.fromEntries(Object.entries(pc.split).map(([k,v])=>[k,r2(v)])),received:r2(pc.received||0),change:r2(pc.change||0),
       client:client.trim(),note:'',status:'ok',shift:com.openShift?com.openShift.id:''};
-    if(saleCur!==main) Object.assign(s,{cur:saleCur,rate:r,totalCur:total,splitCur:pc.split,receivedCur:pc.received||0,changeCur:pc.change||0,discountCur:dsc});
-    com.saveSale(s,null); setDone(s); setPay(null); setCart([]); setDisc(''); setClient(''); setSheet(false);
+    if(saleCur!==main) Object.assign(s,{cur:saleCur,rate:r,totalCur:total,splitCur:pc.split,receivedCur:pc.received||0,changeCur:pc.change||0,discountCur:dsc,donationCur:dn});
+    com.saveSale(s,null); setDone(s); setPay(null); setCart([]); setDisc(''); setDon(''); setClient(''); setSheet(false);
   };
   const bills=[20,50,100,200,500,1000].filter(b=>b>total).slice(0,4);
   const bn=branchName(com,com.branch);
@@ -3114,15 +3116,17 @@ const PagePos = ({db,com,setTab,biz,profile}) => {
               <b class="num" style="min-width:64px;text-align:right;font-size:13px">${M(x.qty*x.price)}</b>
             </div>`)}</div>
           ${cart.length>0&&html`
-            <button class="btn-g cart-more-btn" onClick=${()=>setMore(!more)}>${more?'Ocultar descuento y cliente':'Descuento o cliente'}</button>
+            <button class="btn-g cart-more-btn" onClick=${()=>setMore(!more)}>${more?'Ocultar descuento, donación y cliente':'Descuento, donación o cliente'}</button>
             <div class=${'grid2 cart-extra'+(more?' show':'')}>
               <div><label class="lbl">Descuento ($)</label><input type="number" inputmode="decimal" min="0" value=${disc} onInput=${e=>setDisc(e.target.value)} placeholder="0"/></div>
-              <div><label class="lbl">Cliente (opcional)</label><input value=${client} onInput=${e=>setClient(e.target.value)} list="pos-clients" placeholder="Nombre"/>
+              <div><label class="lbl">Donación ($)</label><input type="number" inputmode="decimal" min="0" value=${don} onInput=${e=>setDon(e.target.value)} placeholder="0" title="Lo que el cliente quiere pagar de más"/></div>
+              <div style="grid-column:1/-1"><label class="lbl">Cliente (opcional)</label><input value=${client} onInput=${e=>setClient(e.target.value)} list="pos-clients" placeholder="Nombre"/>
                 <datalist id="pos-clients">${(db.clients||[]).map(c=>html`<option value=${c.name}/>`)}</datalist></div>
             </div>
             <div style="border-top:1px solid var(--line);padding-top:10px">
-              ${dsc>0&&html`<div class="rowx" style="justify-content:space-between"><span class="muted">Subtotal</span><span class="num">${M(sub)}</span></div>
-                <div class="rowx" style="justify-content:space-between"><span class="muted">Descuento</span><span class="num">−${M(dsc)}</span></div>`}
+              ${(dsc>0||dn>0)&&html`<div class="rowx" style="justify-content:space-between"><span class="muted">Subtotal</span><span class="num">${M(sub)}</span></div>`}
+              ${dsc>0&&html`<div class="rowx" style="justify-content:space-between"><span class="muted">Descuento</span><span class="num">−${M(dsc)}</span></div>`}
+              ${dn>0&&html`<div class="rowx" style="justify-content:space-between"><span class="muted">Donación</span><span class="num">+${M(dn)}</span></div>`}
               <div class="rowx" style="justify-content:space-between;margin-top:4px"><b>Total</b><b class="num" style="font-size:22px">${M(total)}</b></div>
             </div>`}
           <button class="btn-p" style="width:100%;justify-content:center;min-height:46px;font-size:15px" disabled=${!cart.length}
