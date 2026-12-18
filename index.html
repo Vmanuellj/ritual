@@ -1061,6 +1061,10 @@ const TABS = [
 ];
 
 // ══════════════════════════════════════════════════════════════════════════
+// Secciones del menú: las del plan, en el orden y con las que el usuario eligió en Ajustes.
+const navAll = (order) => { const ord=order||APP.navOrder||[]; const pos=t=>{const i=ord.indexOf(t.id); return i<0?100+TABS.indexOf(t):i;};
+  return TABS.filter(t=>planOf().tabs.includes(t.id)).sort((a,b)=>a.id==='home'?-1:b.id==='home'?1:pos(a)-pos(b)); };
+const navTabs = () => navAll().filter(t=>t.id==='home'||!(APP.navHidden||[]).includes(t.id));
 // FORMULARIOS COMPARTIDOS  (se abren desde cualquier pantalla con act.*)
 // ══════════════════════════════════════════════════════════════════════════
 const act = {};
@@ -1275,7 +1279,8 @@ const TxnForm = ({db,put}) => {
             <div><label class="lbl">Cuenta</label><select value=${f.accountId||''} onChange=${e=>{const a=(APP.accounts||[]).find(x=>x.id===e.target.value); setF({...f,accountId:e.target.value,...(a&&a.cur!==f.cur?{cur:a.cur,rate:rateOf(a.cur)?String(rateOf(a.cur)):''}:{})});}}>
               <option value="">Sin cuenta</option>${(APP.accounts||[]).map(a=>html`<option value=${a.id}>${a.name} (${a.cur})</option>`)}</select></div>
           </div>`}
-          ${foreign&&html`<div><label class="lbl">Tipo de cambio</label>
+          ${foreign&&f.type==='income'&&html`<p class="tiny" style="margin-top:-4px">${Number(f.rate)?`Equivale a ${fmtMoney(mainAmt)} en tus reportes.`:'Falta el tipo de cambio de '+f.cur+' en Ajustes → Monedas y cuentas.'}</p>`}
+          ${foreign&&f.type!=='income'&&html`<div><label class="lbl">Tipo de cambio</label>
             <div class="rowx" style="gap:8px"><span class="muted" style="white-space:nowrap">1 ${f.cur} =</span><input type="number" inputmode="decimal" min="0" step="any" value=${f.rate} onInput=${e=>setF({...f,rate:e.target.value})} placeholder="0"/><span class="muted">${APP.mainCur}</span></div>
             <p class="tiny" style="margin-top:6px">${Number(f.rate)?`Equivale a ${fmtMoney(mainAmt)} en tus reportes.`:'Escribe el tipo de cambio para sumarlo a tus reportes.'}</p></div>`}
           <div class="grid2">
@@ -1575,7 +1580,7 @@ const PageHome = ({db,setTab,biz,icon,openSettings,profile,setProfile,com}) => {
   const Delta = ({d}) => d===null||!isFinite(d) ? null : html`<span class=${'badge '+(d>=0?'b-good':'b-bad')} title="Contra ayer">${d>=0?'▲':'▼'} ${Math.abs(d)}%</span>`;
   const pastOwed = pastDebt.reduce((s,a)=>s+apptOwed(txns,a),0);
   const todo = [
-    C&&hasPos&&!com.openShift && {i:'cash', t:'Caja sin abrir', s:'Ábrela para registrar el efectivo del día', go:()=>setTab('cash')},
+    C&&hasPos&&!com.openShift&&!(APP.navHidden||[]).includes('cash') && {i:'cash', t:'Caja sin abrir', s:'Ábrela para registrar el efectivo del día', go:()=>setTab('cash')},
     C&&lowStock.length>0 && {i:'box', t:`${lowStock.length} producto${lowStock.length===1?'':'s'} por acabarse`, s:lowStock.slice(0,3).map(p=>`${p.name} (${fmtQty(stockOf(p))})`).join(' · '), go:()=>setTab('products'), warn:true},
     !C&&pastDebt.length>0 && {i:'cash', t:`Te deben ${fmtMoney(pastOwed)}`, s:`${pastDebt.length} cita${pastDebt.length===1?'':'s'} anterior${pastDebt.length===1?'':'es'} con saldo`, go:()=>setTab('appts'), warn:true},
     C&&com.err && {i:'x', t:'No se pudieron cargar las ventas', s:com.err, warn:true},
@@ -2485,6 +2490,10 @@ const Settings = ({open,onClose,biz,setBiz,icon,setIcon,profile,setProfile,sessi
     if(v){ nx.mainCur=nx.mainCur||'MXN'; nx.workCur=nx.workCur||nx.mainCur; if(!Array.isArray(nx.accounts)||!nx.accounts.length) nx.accounts=[{id:uid(),name:'Efectivo',cur:nx.mainCur,opening:0}]; }
     setProfile(nx); setPf(p=>({...p,multiCur:v,mainCur:nx.mainCur,workCur:nx.workCur,accounts:nx.accounts})); };
   const pAccs = Array.isArray(pf.accounts)?pf.accounts:[];
+  const nHidden = Array.isArray(pf.navHidden)?pf.navHidden:[];
+  const nList = navAll(Array.isArray(pf.navOrder)?pf.navOrder:[]);
+  const moveNav = (i,d) => { const ids=nList.map(t=>t.id); const j=i+d; if(j<1||j>=ids.length)return; [ids[i],ids[j]]=[ids[j],ids[i]]; setP('navOrder',ids); };
+  const toggleNav = (id,on) => setP('navHidden',on?nHidden.filter(x=>x!==id):[...nHidden,id]);
   const setAcc = (i,k,v) => setP('accounts',pAccs.map((a,j)=>j===i?{...a,[k]:v}:a));
   const pMain = pf.mainCur||'MXN';
   const rateCurs = [...new Set([pf.workCur,...pAccs.map(a=>a.cur)].filter(c=>c&&c!==pMain))];
@@ -2606,6 +2615,21 @@ const Settings = ({open,onClose,biz,setBiz,icon,setIcon,profile,setProfile,sessi
       <p class="tiny" style="margin-top:10px">Restaurar reemplaza tus datos actuales por los del archivo; antes te pide confirmación.</p>`,
     personal: html`${H('Personalización','Cómo se ve la app y cómo la abres.')}
       <div class="stack" style="gap:16px">
+        <div><label class="lbl">Barra de herramientas</label>
+          <p class="tiny" style="margin:-2px 0 8px">Elige qué secciones ves en el menú y en qué orden. Lo que ocultes sigue guardado y puedes volver a mostrarlo cuando quieras.</p>
+          <div class="card" style="padding:4px 12px">
+            ${nList.map((t,i)=>{ const on=t.id==='home'||!nHidden.includes(t.id); return html`
+              <div class="list-row" style=${{opacity:on?1:0.55}}>
+                <div class="chip" style="background:var(--surface-2)"><${Ic} n=${t.icon} s=${15}/></div>
+                <p style="flex:1;font-size:13px;font-weight:500">${t.label}${t.id==='home'?html` <span class="tiny">· siempre visible</span>`:''}</p>
+                ${t.id!=='home'&&html`
+                  <button class="icon-btn" aria-label=${'Subir '+t.label} disabled=${i<=1} style=${{opacity:i<=1?0.3:1}} onClick=${()=>moveNav(i,-1)}><${Ic} n="up" s=${14}/></button>
+                  <button class="icon-btn" aria-label=${'Bajar '+t.label} disabled=${i>=nList.length-1} style=${{opacity:i>=nList.length-1?0.3:1}} onClick=${()=>moveNav(i,1)}><${Ic} n="down" s=${14}/></button>
+                  <${Switch} on=${on} onChange=${v=>toggleNav(t.id,v)} label=${'Mostrar '+t.label}/>`}
+              </div>`; })}
+          </div>
+          ${(nHidden.length>0||(pf.navOrder||[]).length>0)&&html`<button class="btn-g" style="margin-top:8px" onClick=${()=>setPf(p=>({...p,navHidden:[],navOrder:[]}))}>Restablecer menú</button>`}
+        </div>
         <${InstallApp}/>
         <div><label class="lbl">Tema de la app</label>
           <div class="seg">${[['dark','Oscuro'],['rosa','Claro']].map(([k,l])=>html`<button class=${theme===k?'on':''} onClick=${()=>setTheme(k)}>${l}</button>`)}</div>
@@ -3381,6 +3405,7 @@ const App = () => {
   const [calTok,setCalTok] = useState('');
   const lastPush = useRef({});
   APP.logo = (profile&&profile.logo)||'';
+  APP.navHidden = (profile&&profile.navHidden)||[]; APP.navOrder = (profile&&profile.navOrder)||[];
   APP.multi = !!(profile&&profile.multiCur);
   APP.mainCur = APP.multi&&profile.mainCur ? profile.mainCur : 'MXN';
   APP.workCur = APP.multi&&profile.workCur ? profile.workCur : APP.mainCur;
@@ -3699,7 +3724,7 @@ const App = () => {
         ${isC&&branches.length>1&&html`<select value=${branch} onChange=${e=>setBranch(e.target.value)} aria-label="Sucursal de este dispositivo" style="margin:10px 6px 0;width:auto;font-size:12px;min-height:32px">${branches.map(b=>html`<option value=${b.id}>${b.name}</option>`)}</select>`}
         <p class="side-label">Negocio</p>
         <div style="display:flex;flex-direction:column;gap:2px;flex:1">
-          ${TABS.filter(t=>planOf().tabs.includes(t.id)).map(t=>html`
+          ${navTabs().map(t=>html`
             <button class=${'nav-item'+(tabOk===t.id?' active':'')} onClick=${()=>go(t.id)}>
               <${Ic} n=${t.icon} s=${16}/>${t.label}
             </button>
