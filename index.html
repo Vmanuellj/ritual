@@ -683,8 +683,18 @@ const C_INC = 'var(--c-inc)', C_EXP = 'var(--c-exp)';
 const P_STATUS = {propuesta:{l:'Por iniciar',b:'b-warn'},curso:{l:'Activo',b:'b-pink'},pausa:{l:'En pausa',b:'b-mute'},listo:{l:'Terminado',b:'b-good'}};
 const A_STATUS = {pendiente:{l:'Pendiente',b:'b-pink'},hecha:{l:'Realizada',b:'b-good'},cancelada:{l:'Cancelada',b:'b-mute'}};
 
-const apptPaid = (txns,id) => txns.filter(t=>t.apptId===id&&t.type==='income').reduce((s,t)=>s+(Number(t.amount)||0),0);
+// Lo pagado y lo que falta se cuentan en la moneda de la cita (a.cur); los reportes usan apptOwedMain.
+const apptPaid = (txns,id) => txns.filter(t=>t.apptId===id&&t.type==='income').reduce((s,t)=>s+(Number(t.amountCur!=null?t.amountCur:t.amount)||0),0);
+const apptCur = a => (a&&a.cur)||APP.mainCur||'MXN';
+const fA = (v,a) => fmtCur(v,apptCur(a));
 const apptOwed = (txns,a) => a.status==='cancelada' ? 0 : Math.max(0,(Number(a.price)||0)-apptPaid(txns,a.id));
+const toMain = (v,cur) => (Number(v)||0)*(rateOf(cur||APP.mainCur)||0);
+const apptOwedMain = (txns,a) => toMain(apptOwed(txns,a),apptCur(a));
+// Movimiento de ingreso en la moneda "cur" (con su equivalente en la moneda principal)
+const curTxn = (amount,cur) => { const main=APP.mainCur||'MXN'; cur=cur||main; const v=Number(amount)||0;
+  if(!APP.multi&&cur===main) return {amount:v};
+  const r=cur===main?1:rateOf(cur); const acc=((APP.accounts||[]).find(a=>a.cur===cur)||{}).id||'';
+  return {amount:Math.round(v*r*100)/100,amountCur:v,cur,rate:r,accountId:acc}; };
 const clientOf = (db,id) => id ? (db.clients||[]).find(c=>c.id===id) : null;
 const clientName = (db,a) => (clientOf(db,a.clientId)||{}).name || a.client || '';
 const initials = n => (n||'?').trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase();
@@ -1075,17 +1085,19 @@ const ApptForms = ({db,put,setTab}) => {
   const [f,setF] = useState(null);
   const [pay,setPay] = useState(null);
   const [view,setView] = useState(null);
-  const blank = {projectId:'',serviceId:'',address:'',assignee:'',title:'',client:'',clientId:'',phone:'',date:today,time:'',price:'',abono:'',note:'',status:'pendiente'};
+  const blank = {cur:APP.multi?APP.workCur:'',projectId:'',serviceId:'',address:'',assignee:'',title:'',client:'',clientId:'',phone:'',date:today,time:'',price:'',abono:'',note:'',status:'pendiente'};
   const name = a => apptName(db,a);
   const paid = a => apptPaid(txns,a.id);
   const owed = a => apptOwed(txns,a);
-  const payTxn = (a,amount,category,date) => ({id:uid(),type:'income',amount:Number(amount),category,note:[name(a),clientName(db,a)].filter(Boolean).join(' — '),date,apptId:a.id,projectId:a.projectId||''});
+  const payTxn = (a,amount,category,date) => ({id:uid(),type:'income',...curTxn(amount,apptCur(a)),category,note:[name(a),clientName(db,a)].filter(Boolean).join(' — '),date,apptId:a.id,projectId:a.projectId||''});
   const saveF = () => {
     if(!f.date)return;
     const {abono,phone,...rest} = f;
     const nm = (f.client||'').trim();
     const cid = ensureClient(clients,put,nm,phone,today);
     const item = {...rest,client:nm,clientId:cid,id:f.id||uid(),price:Number(f.price)||0};
+    if(!item.cur) delete item.cur;
+    if(item.cur&&item.cur!==(APP.mainCur||'MXN')&&!rateOf(item.cur)){ act.flash&&act.flash('Falta el tipo de cambio de '+item.cur+' en Ajustes → Monedas y cuentas.'); return; }
     put('appts',f.id?appts.map(x=>x.id===item.id?item:x):[...appts,item]);
     if(!f.id&&Number(abono)>0) put('txns',[payTxn(item,abono,'Anticipo',today),...txns]);
     setF(null);
@@ -1129,18 +1141,20 @@ const ApptForms = ({db,put,setTab}) => {
             <div><label class="lbl">Hora</label><${TimePick} value=${f.time} onChange=${v=>setF({...f,time:v})}/></div>
           </div>
           <div class="grid2">
-            <div><label class="lbl">Precio</label><input type="number" inputmode="decimal" min="0" value=${f.price} onInput=${e=>setF({...f,price:e.target.value})} placeholder="0"/></div>
-            ${f.id?html`<div><label class="lbl">Falta por cobrar</label><input class="num" value=${fmtMoney(Math.max(0,(Number(f.price)||0)-apptPaid(txns,f.id)))} disabled/></div>`
+            <div><label class="lbl">Precio${APP.multi?'':''}</label>
+              <div class="rowx" style="gap:6px"><input type="number" inputmode="decimal" min="0" value=${f.price} onInput=${e=>setF({...f,price:e.target.value})} placeholder="0" style="flex:1;min-width:0"/>
+              ${(APP.multi||f.cur)&&html`<select value=${apptCur(f)} onChange=${e=>setF({...f,cur:e.target.value})} aria-label="Moneda de la cita" style="width:84px;flex-shrink:0">${CURS.map(([c])=>html`<option value=${c}>${c}</option>`)}</select>`}</div></div>
+            ${f.id?html`<div><label class="lbl">Falta por cobrar</label><input class="num" value=${fA(Math.max(0,(Number(f.price)||0)-apptPaid(txns,f.id)),f)} disabled/></div>`
                   :html`<div><label class="lbl">Anticipo (si dejó)</label><input type="number" inputmode="decimal" min="0" value=${f.abono} onInput=${e=>setF({...f,abono:e.target.value})} placeholder="0 = sin anticipo"/></div>`}
           </div>
-          ${!f.id&&Number(f.price)>0&&html`<p class="tiny">Falta por cobrar: <b class="num" style="color:var(--ink)">${fmtMoney(Math.max(0,Number(f.price)-(Number(f.abono)||0)))}</b>${Number(f.abono)>0?' · el anticipo se registra en Finanzas con fecha de hoy':''}</p>`}
+          ${!f.id&&Number(f.price)>0&&html`<p class="tiny">Falta por cobrar: <b class="num" style="color:var(--ink)">${fA(Math.max(0,Number(f.price)-(Number(f.abono)||0)),f)}</b>${Number(f.abono)>0?' · el anticipo se registra en Finanzas con fecha de hoy':''}</p>`}
           ${f.id&&html`<div>
             <label class="lbl">Pagos recibidos</label>
             ${txns.filter(t=>t.apptId===f.id).length===0&&html`<p class="tiny">Sin pagos todavía.</p>`}
             ${txns.filter(t=>t.apptId===f.id).map(t=>html`
               <div class="list-row" style="padding:6px 0">
                 <span class="muted" style="flex:1;text-transform:capitalize">${fmtDate(t.date)} · ${t.category}</span>
-                <b class="num" style="font-size:13px">${fmtMoney(t.amount)}</b>
+                <b class="num" style="font-size:13px">${fmtCur(t.amountCur!=null?t.amountCur:t.amount,t.cur)}</b>
                 <button class="icon-btn" style="padding:2px" onClick=${()=>ask('¿Quitar este pago?',()=>delPay(t.id),'También se borra de Finanzas.')} aria-label="Quitar pago"><${Ic} n="x" s=${12}/></button>
               </div>`)}
           </div>`}
@@ -1152,9 +1166,9 @@ const ApptForms = ({db,put,setTab}) => {
 
       <${Modal} open=${!!pay} onClose=${()=>setPay(null)} title="Agregar pago">
         ${pay&&html`<div class="stack" style="gap:12px">
-          <p class="muted"><b style="color:var(--ink)">${name(pay.appt)}</b>${clientName(db,pay.appt)?` · ${clientName(db,pay.appt)}`:''} — falta <b class="num" style="color:var(--ink)">${fmtMoney(owed(pay.appt))}</b></p>
+          <p class="muted"><b style="color:var(--ink)">${name(pay.appt)}</b>${clientName(db,pay.appt)?` · ${clientName(db,pay.appt)}`:''} — falta <b class="num" style="color:var(--ink)">${fA(owed(pay.appt),pay.appt)}</b></p>
           <div class="grid2">
-            <div><label class="lbl">Monto del pago</label><input type="number" inputmode="decimal" min="0" value=${pay.amount} onInput=${e=>setPay({...pay,amount:e.target.value})} autoFocus/></div>
+            <div><label class="lbl">Monto del pago${APP.multi||pay.appt.cur?' ('+apptCur(pay.appt)+')':''}</label><input type="number" inputmode="decimal" min="0" value=${pay.amount} onInput=${e=>setPay({...pay,amount:e.target.value})} autoFocus/></div>
             <div><label class="lbl">Fecha</label><input type="date" value=${pay.date} onInput=${e=>setPay({...pay,date:e.target.value})}/></div>
           </div>
           <p class="tiny">Se acredita como ingreso en Finanzas.</p>
@@ -1178,11 +1192,11 @@ const ApptForms = ({db,put,setTab}) => {
             </div>`}
           ${(cur.price>0||paid(cur)>0)&&html`
             <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:10px;background:var(--surface-2);border-radius:8px">
-              ${[['Precio',cur.price],['Abonado',paid(cur)],['Falta',owed(cur)]].map(([l,v])=>html`<div><p class="tiny">${l}</p><p class="num" style="font-size:13px;font-weight:600">${fmtMoney(v)}</p></div>`)}
+              ${[['Precio',cur.price],['Abonado',paid(cur)],['Falta',owed(cur)]].map(([l,v])=>html`<div><p class="tiny">${l}</p><p class="num" style="font-size:13px;font-weight:600">${fA(v,cur)}</p></div>`)}
             </div>`}
           ${curPays.length>0&&html`<div>
             <p class="over" style="margin-bottom:2px">Pagos</p>
-            ${curPays.map(t=>html`<div class="list-row" style="padding:7px 0"><span class="muted" style="flex:1;text-transform:capitalize">${fmtDate(t.date)} · ${t.category}</span><b class="num" style="font-size:13px">${fmtMoney(t.amount)}</b></div>`)}
+            ${curPays.map(t=>html`<div class="list-row" style="padding:7px 0"><span class="muted" style="flex:1;text-transform:capitalize">${fmtDate(t.date)} · ${t.category}</span><b class="num" style="font-size:13px">${fmtCur(t.amountCur!=null?t.amountCur:t.amount,t.cur)}</b></div>`)}
           </div>`}
           ${cur.address&&html`<a class="muted rowx" style="gap:6px;text-decoration:none" href=${/^https?:/.test(cur.address)?cur.address:mapsLink(cur.address)} target="_blank" rel="noopener"><${Ic} n="pin" s=${14} c="var(--ink-3)"/><span style="text-decoration:underline">${cur.address}</span></a>`}
           ${APP.members.length>0&&cur.assignee&&html`<span class="muted rowx" style="gap:6px"><${Ic} n="user" s=${14} c="var(--ink-3)"/>Asignada a <b style="color:var(--ink)">${(APP.members.find(m=>m.email===cur.assignee)||{}).name||cur.assignee}</b></span>`}
@@ -1546,7 +1560,7 @@ const PageHome = ({db,setTab,biz,icon,openSettings,profile,setProfile,com}) => {
   const debtors = appts.filter(a=>apptOwed(txns,a)>0);
   const todays = appts.filter(a=>a.date===today&&a.status!=='cancelada').sort((a,b)=>(a.time||'99').localeCompare(b.time||'99'));
   const pastDebt = appts.filter(a=>a.date<today&&apptOwed(txns,a)>0);
-  const owedTotal = debtors.reduce((s,a)=>s+apptOwed(txns,a),0);
+  const owedTotal = debtors.reduce((s,a)=>s+apptOwedMain(txns,a),0);
   // Comercio
   const C = APP.biz==='comercio' && com;
   const tOk = C ? com.today.filter(s=>s.status==='ok') : [];
@@ -1576,7 +1590,7 @@ const PageHome = ({db,setTab,biz,icon,openSettings,profile,setProfile,com}) => {
     {l:'Por cobrar', v:fmtMoney(owedTotal), d:null, bad:owedTotal>0},
   ];
   const Delta = ({d}) => d===null||!isFinite(d) ? null : html`<span class=${'badge '+(d>=0?'b-good':'b-bad')} title="Contra ayer">${d>=0?'▲':'▼'} ${Math.abs(d)}%</span>`;
-  const pastOwed = pastDebt.reduce((s,a)=>s+apptOwed(txns,a),0);
+  const pastOwed = pastDebt.reduce((s,a)=>s+apptOwedMain(txns,a),0);
   const todo = [
     C&&hasPos&&!com.openShift&&!(APP.navHidden||[]).includes('cash') && {i:'cash', t:'Caja sin abrir', s:'Ábrela para registrar el efectivo del día', go:()=>setTab('cash')},
     C&&lowStock.length>0 && {i:'box', t:`${lowStock.length} producto${lowStock.length===1?'':'s'} por acabarse`, s:lowStock.slice(0,3).map(p=>`${p.name} (${fmtQty(stockOf(p))})`).join(' · '), go:()=>setTab('products'), warn:true},
@@ -1616,7 +1630,7 @@ const PageHome = ({db,setTab,biz,icon,openSettings,profile,setProfile,com}) => {
             <div style="flex:1;min-width:0;cursor:pointer" onClick=${()=>act.viewAppt(a)}>
               <p class="ellip" style=${{fontWeight:600,textDecoration:a.status==='hecha'?'line-through':'none'}}>${clientName(db,a)||apptName(db,a)}</p>
             </div>
-            ${ow>0?html`<button class="btn-g" style="min-height:32px" onClick=${()=>act.pay(a)}>Cobrar ${fmtMoney(ow)}</button>`:a.price>0&&html`<span class="badge b-good">Pagado</span>`}
+            ${ow>0?html`<button class="btn-g" style="min-height:32px" onClick=${()=>act.pay(a)}>Cobrar ${fA(ow,a)}</button>`:a.price>0&&html`<span class="badge b-good">Pagado</span>`}
           </div>`;})}
       </div>`}
 
@@ -1695,7 +1709,7 @@ const PageHome = ({db,setTab,biz,icon,openSettings,profile,setProfile,com}) => {
           <div class="list-row" style="cursor:pointer" onClick=${()=>act.viewAppt(a)}>
             <span class="num" style="min-width:64px;font-weight:600">${new Date(a.date+'T12:00:00').toLocaleDateString('es-MX',{day:'numeric',month:'short'}).replace('.','')}</span>
             <p class="ellip" style="flex:1;font-weight:500">${clientName(db,a)||apptName(db,a)}${a.time?html` <span class="tiny">· ${a.time}</span>`:''}</p>
-            ${apptOwed(txns,a)>0&&html`<span class="badge b-warn num">Falta ${fmtMoney(apptOwed(txns,a))}</span>`}
+            ${apptOwed(txns,a)>0&&html`<span class="badge b-warn num">Falta ${fA(apptOwed(txns,a),a)}</span>`}
           </div>`)}
       </div>`}
     </div>
@@ -1897,7 +1911,7 @@ const PageAppts = ({db,put,setTab}) => {
   const name = a => apptName(db,a);
   const paid = a => apptPaid(txns,a.id);
   const owed = a => apptOwed(txns,a);
-  const owedTotal = appts.reduce((s,a)=>s+owed(a),0);
+  const owedTotal = appts.reduce((s,a)=>s+apptOwedMain(txns,a),0);
   const toggle = a => act.toggleDone(a);
   const key = a => a.date+(a.time||'');
   const asc = appts.filter(a=>!onlyDebt||owed(a)>0).sort((a,b)=>key(a).localeCompare(key(b)));
@@ -1939,10 +1953,10 @@ const PageAppts = ({db,put,setTab}) => {
                   </div>
                   ${(a.price>0||paid(a)>0)&&html`
                     <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px;padding:10px;background:var(--surface-2);border-radius:12px">
-                      ${[['Precio',a.price],['Abonado',paid(a)],['Falta',owed(a)]].map(([l,v])=>html`<div><p class="tiny">${l}</p><p class="num" style="font-size:13px;font-weight:700">${fmtMoney(v)}</p></div>`)}
+                      ${[['Precio',a.price],['Abonado',paid(a)],['Falta',owed(a)]].map(([l,v])=>html`<div><p class="tiny">${l}</p><p class="num" style="font-size:13px;font-weight:700">${fA(v,a)}</p></div>`)}
                     </div>
                     <div class="rowx" style="margin-top:8px;justify-content:space-between">
-                      ${a.status==='cancelada'?html`<span class="tiny">Cancelada, no se cobra</span>`:owed(a)>0?html`<span class="badge b-warn">Debe ${fmtMoney(owed(a))}</span>`:html`<span class="badge b-good">Pagado</span>`}
+                      ${a.status==='cancelada'?html`<span class="tiny">Cancelada, no se cobra</span>`:owed(a)>0?html`<span class="badge b-warn">Debe ${fA(owed(a),a)}</span>`:html`<span class="badge b-good">Pagado</span>`}
                       <span class="rowx" style="gap:6px">
                         ${planOf().tabs.includes('docs')&&a.status!=='cancelada'&&html`<button class="btn-g" style="padding:6px 12px;font-size:12px;min-height:0" onClick=${()=>act.noteFromAppt(a)}><${Ic} n="doc" s=${12}/>${noteOfAppt(db,a)?folioOf(noteOfAppt(db,a)):'Nota de venta'}</button>`}
                         ${owed(a)>0&&html`<button class="btn-g" style="padding:6px 12px;font-size:12px;min-height:0" onClick=${()=>act.pay(a)}><${Ic} n="plus" s=${12}/>Agregar pago</button>`}
@@ -1978,9 +1992,9 @@ const PageClients = ({db,put}) => {
     return {
       ap: [...ap].sort(byDate).reverse(),
       count: live.length,
-      spent: live.reduce((s,a)=>s+(Number(a.price)||0),0),
-      paid: ap.reduce((s,a)=>s+apptPaid(txns,a.id),0),
-      owe: ap.reduce((s,a)=>s+apptOwed(txns,a),0),
+      spent: live.reduce((s,a)=>s+toMain(a.price,apptCur(a)),0),
+      paid: ap.reduce((s,a)=>s+toMain(apptPaid(txns,a.id),apptCur(a)),0),
+      owe: ap.reduce((s,a)=>s+apptOwedMain(txns,a),0),
       last: live.filter(a=>a.date<=today).sort(byDate).pop(),
       next: live.filter(a=>a.date>=today&&a.status==='pendiente').sort(byDate)[0],
     };
@@ -2092,9 +2106,9 @@ const PageClients = ({db,put}) => {
               <div class="list-row" style="cursor:pointer" onClick=${()=>{setView(null);act.viewAppt(a);}}>
                 <div style="flex:1;min-width:0">
                   <p class="ellip" style="font-size:13px;font-weight:500">${apptName(db,a)}</p>
-                  <p class="tiny" style="text-transform:capitalize">${fmtDate(a.date)}${a.time?' · '+a.time:''}${a.price?' · '+fmtMoney(a.price):''}</p>
+                  <p class="tiny" style="text-transform:capitalize">${fmtDate(a.date)}${a.time?' · '+a.time:''}${a.price?' · '+fA(a.price,a):''}</p>
                 </div>
-                ${ow>0?html`<span class="badge b-warn num">Falta ${fmtMoney(ow)}</span>`:html`<span class=${'badge '+st.b}>${st.l}</span>`}
+                ${ow>0?html`<span class="badge b-warn num">Falta ${fA(ow,a)}</span>`:html`<span class=${'badge '+st.b}>${st.l}</span>`}
               </div>`;})}
           </div>
         </div>`}
@@ -2306,7 +2320,7 @@ const PageCalendar = ({db,setTab}) => {
               <div class="list-row" style="cursor:pointer" onClick=${()=>act.viewAppt(a)}>
                 <span class="dot" style="background:var(--pink-deep)"/>
                 <div style="flex:1;min-width:0"><p class="ellip" style="font-size:13px;font-weight:600">${apptName(db,a)}</p><p class="tiny ellip">${a.time||'Sin hora'}${clientName(db,a)?` · ${clientName(db,a)}`:''}</p></div>
-                ${apptOwed(txns,a)>0?html`<span class="badge b-warn num">Falta ${fmtMoney(apptOwed(txns,a))}</span>`:a.status==='hecha'?html`<span class="badge b-good">Realizada</span>`:null}
+                ${apptOwed(txns,a)>0?html`<span class="badge b-warn num">Falta ${fA(apptOwed(txns,a),a)}</span>`:a.status==='hecha'?html`<span class="badge b-good">Realizada</span>`:null}
               </div>`)}
           </div>
           <div class="card">
@@ -2736,6 +2750,9 @@ const saleFolio = s => String(s.id||'').slice(-6).toUpperCase();
 const payLabel = s => { const ks=Object.keys(s.split||{}).filter(k=>Number(s.split[k])>0); return ks.length>1?'Mixto':PAY[ks[0]||s.pay]||'Efectivo'; };
 const branchName = (com,id) => com.branches.length>1 ? ((com.branches.find(b=>b.id===id)||{}).name||'') : '';
 const stockKey = (b,p) => b+'|'+p;
+// Vista de una venta en la moneda en que se cobró (s.cur); si no tiene, en la principal.
+const saleDisp = s => s&&s.cur&&s.cur!==(APP.mainCur||'MXN') ? {cur:s.cur,total:s.totalCur,split:s.splitCur||{},received:s.receivedCur||0,change:s.changeCur||0,discount:s.discountCur||0,price:i=>i.priceCur!=null?i.priceCur:i.price}
+  : {cur:APP.mainCur||'MXN',total:s.total,split:s.split||{},received:s.received||0,change:s.change||0,discount:s.discount||0,price:i=>i.price};
 const rowToSale = r => ({...(r.data||{}),id:r.id,branch:r.branch,day:r.day,ts:r.created_at,total:Number(r.total)||0,cost:Number(r.cost)||0,pay:r.pay,status:r.status,shift:r.shift||''});
 const saleToRow = s => { const {id,branch,day,ts,total,cost,pay,status,shift,...data}=s;
   return {id,owner:COM.uid,branch:branch||'main',day,created_at:ts,total,cost:cost||0,pay:pay||'efectivo',status:status||'ok',shift:shift||null,data}; };
@@ -2808,17 +2825,18 @@ const buildTicket = (s,{biz,profile,branchName:bn}) => {
   [bn,P.address,P.phone?'Tel. '+P.phone:'',P.instagram].filter(Boolean).forEach(l=>{ doc.text(t(l),W/2,y,{align:'center'}); y+=4; });
   y+=1; doc.text(t(new Date(s.ts||Date.now()).toLocaleString('es-MX',{dateStyle:'medium',timeStyle:'short'})),W/2,y,{align:'center'}); y+=4;
   doc.text('Ticket '+t(saleFolio(s)),W/2,y,{align:'center'}); y+=3;
+  const D=saleDisp(s), M=v=>fmtCur(v,D.cur);
   const line=()=>{ doc.setLineDashPattern([0.8,0.8],0); doc.line(L,y,R,y); y+=4; };
   line();
-  items.forEach(i=>{ const tot=(Number(i.qty)||0)*(Number(i.price)||0), nm=doc.splitTextToSize(t(i.name),46);
-    doc.text(nm,L,y); doc.text(t(fmtMoney(tot)),R,y,{align:'right'}); y+=4*nm.length;
-    if(Number(i.qty)!==1){ doc.setTextColor(120); doc.text(t(`${fmtQty(i.qty)} x ${fmtMoney(i.price)}`),L,y); doc.setTextColor(0); y+=4; } });
+  items.forEach(i=>{ const tot=(Number(i.qty)||0)*(Number(D.price(i))||0), nm=doc.splitTextToSize(t(i.name),46);
+    doc.text(nm,L,y); doc.text(t(M(tot)),R,y,{align:'right'}); y+=4*nm.length;
+    if(Number(i.qty)!==1){ doc.setTextColor(120); doc.text(t(`${fmtQty(i.qty)} x ${M(D.price(i))}`),L,y); doc.setTextColor(0); y+=4; } });
   line();
-  if(s.discount){ doc.text('Descuento',L,y); doc.text('-'+t(fmtMoney(s.discount)),R,y,{align:'right'}); y+=5; }
-  doc.setFont('helvetica','bold'); doc.setFontSize(11); doc.text('TOTAL',L,y); doc.text(t(fmtMoney(s.total)),R,y,{align:'right'}); y+=6;
+  if(D.discount){ doc.text('Descuento',L,y); doc.text('-'+t(M(D.discount)),R,y,{align:'right'}); y+=5; }
+  doc.setFont('helvetica','bold'); doc.setFontSize(11); doc.text('TOTAL',L,y); doc.text(t(M(D.total)),R,y,{align:'right'}); y+=6;
   doc.setFont('helvetica','normal'); doc.setFontSize(8);
-  Object.entries(s.split||{}).filter(([,v])=>Number(v)>0).forEach(([k,v])=>{ doc.text(t(PAY[k]||k),L,y); doc.text(t(fmtMoney(k==='efectivo'&&s.received>v?s.received:v)),R,y,{align:'right'}); y+=4; });
-  if(s.change>0){ doc.text('Cambio',L,y); doc.text(t(fmtMoney(s.change)),R,y,{align:'right'}); y+=5; }
+  Object.entries(D.split).filter(([,v])=>Number(v)>0).forEach(([k,v])=>{ doc.text(t(PAY[k]||k),L,y); doc.text(t(M(k==='efectivo'&&D.received>v?D.received:v)),R,y,{align:'right'}); y+=4; });
+  if(D.change>0){ doc.text('Cambio',L,y); doc.text(t(M(D.change)),R,y,{align:'right'}); y+=5; }
   if(s.client){ doc.text(t('Cliente: '+s.client),L,y); y+=5; }
   if(s.note){ const n=doc.splitTextToSize(t(s.note),R-L); doc.text(n,L,y); y+=4*n.length; }
   y+=3; doc.setFontSize(9); doc.text(t('¡Gracias por su compra!'),W/2,y,{align:'center'}); y+=4;
@@ -2831,7 +2849,7 @@ const shareTicket = async (s,ctx,mode) => {
   if(mode==='print'){ doc.autoPrint(); const w=window.open(URL.createObjectURL(doc.output('blob')),'_blank'); if(!w) doc.save(name); return 'ok'; }
   if(mode==='wa'){
     const file=new File([doc.output('blob')],name,{type:'application/pdf'});
-    const text=`${ctx.biz?ctx.biz+' · ':''}Ticket ${saleFolio(s)} · Total ${fmtMoney(s.total)}. ¡Gracias por tu compra!`;
+    const text=`${ctx.biz?ctx.biz+' · ':''}Ticket ${saleFolio(s)} · Total ${fmtCur(saleDisp(s).total,saleDisp(s).cur)}. ¡Gracias por tu compra!`;
     if(navigator.canShare&&navigator.canShare({files:[file]})){
       try{ await navigator.share({files:[file],text}); return 'ok'; }catch(e){ if(e&&e.name==='AbortError') return 'abort'; }
     }
@@ -2854,15 +2872,16 @@ const TicketButtons = ({s,ctx}) => {
 
 const SaleView = ({s,com,biz,profile,onClose}) => {
   const bn = branchName(com,s.branch);
+  const D = saleDisp(s), M = v=>fmtCur(v,D.cur);
   return html`<${Modal} open=${true} onClose=${onClose} title=${'Venta '+saleFolio(s)}>
     <div class="stack" style="gap:12px">
       <p class="muted">${fmtLong(s.day)} · ${saleTime(s)}${bn?' · '+bn:''}${s.status!=='ok'?html` · <span class="badge b-mute">Cancelada</span>`:''}</p>
       <div class="card" style="padding:4px 14px">${(s.items||[]).map(i=>html`<div class="list-row">
         <span class="num muted" style="min-width:34px">${fmtQty(i.qty)}×</span><span class="ellip" style="flex:1">${i.name}</span>
-        <b class="num">${fmtMoney((Number(i.qty)||0)*(Number(i.price)||0))}</b></div>`)}</div>
-      ${s.discount>0&&html`<div class="rowx" style="justify-content:space-between"><span class="muted">Descuento</span><span class="num">−${fmtMoney(s.discount)}</span></div>`}
-      <div class="rowx" style="justify-content:space-between"><b>Total</b><b class="num" style="font-size:18px">${fmtMoney(s.total)}</b></div>
-      <p class="tiny">${Object.entries(s.split||{}).filter(([,v])=>Number(v)>0).map(([k,v])=>`${PAY[k]||k} ${fmtMoney(v)}`).join(' · ')}${s.change>0?` · Cambio ${fmtMoney(s.change)}`:''}${s.client?` · ${s.client}`:''}</p>
+        <b class="num">${M((Number(i.qty)||0)*(Number(D.price(i))||0))}</b></div>`)}</div>
+      ${D.discount>0&&html`<div class="rowx" style="justify-content:space-between"><span class="muted">Descuento</span><span class="num">−${M(D.discount)}</span></div>`}
+      <div class="rowx" style="justify-content:space-between"><b>Total</b><b class="num" style="font-size:18px">${M(D.total)}</b></div>
+      <p class="tiny">${Object.entries(D.split).filter(([,v])=>Number(v)>0).map(([k,v])=>`${PAY[k]||k} ${M(v)}`).join(' · ')}${D.change>0?` · Cambio ${M(D.change)}`:''}${D.cur!==(APP.mainCur||'MXN')?` · ≈ ${fmtMoney(s.total)} (TC ${fmtRate(s.rate)})`:''}${s.client?` · ${s.client}`:''}</p>
       ${s.note&&html`<p class="tiny">${s.note}</p>`}
       <${TicketButtons} s=${s} ctx=${{biz,profile,branchName:bn}}/>
       ${s.status==='ok'&&html`<button class="btn-d" style="align-self:flex-start" onClick=${()=>ask('¿Cancelar esta venta?',()=>{ com.cancelSale(s); onClose(); },
@@ -2981,7 +3000,7 @@ const PageSales = ({com,setTab,biz,profile}) => {
               <p class="ellip" style=${{fontSize:13,fontWeight:500,textDecoration:s.status==='ok'?'none':'line-through'}}>${saleSummary(s)}</p>
               <p class="tiny ellip">${payLabel(s)}${branchName(com,s.branch)?' · '+branchName(com,s.branch):''}${s.client?' · '+s.client:''}${s.status!=='ok'?' · Cancelada':''}${com.pendIds.has(s.id)?' · Sin subir':''}</p>
             </div>
-            <b class="num" style="font-size:14px">${fmtMoney(s.total)}</b>
+            <b class="num" style="font-size:14px">${fmtCur(saleDisp(s).total,saleDisp(s).cur)}</b>
           </div>`)}</div>`}
       ${cur&&html`<${SaleView} s=${cur} com=${com} biz=${biz} profile=${profile} onClose=${()=>setView(null)}/>`}
     </div>`;
@@ -3004,10 +3023,16 @@ const payCalc = (pay,total) => {
 };
 const PagePos = ({db,com,setTab,biz,profile}) => {
   const prods=(db.products||[]).filter(p=>p.active!==false);
+  // Moneda de cobro: la moneda de trabajo (Ajustes → Monedas). Cada producto tiene su precio en su moneda (p.cur).
+  const main=APP.mainCur||'MXN', saleCur=APP.multi?(APP.workCur||main):main, rSale=rateOf(saleCur);
+  const M = v => fmtCur(v,saleCur);
+  const conv = p => { const pc=p.cur||main; if(pc===saleCur) return Number(p.price)||0; const r=rateOf(pc); return r&&rSale ? Math.round((Number(p.price)||0)*r/rSale*100)/100 : Number(p.price)||0; };
+  const costMain = p => (Number(p.cost)||0)*(rateOf(p.cur||main)||1);
   const cats=[...new Set(prods.map(p=>p.cat).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
   const [q,setQ] = useState(''), [cat,setCat] = useState('');
   const [cart,setCart] = useState(()=>load('ritual-cart',[]));
   useEffect(()=>{ save('ritual-cart',cart); },[cart]);
+  useEffect(()=>{ setCart(c=>c.filter(x=>(x.cur||main)===saleCur)); },[saleCur]);
   const [disc,setDisc] = useState(''), [client,setClient] = useState('');
   const [more,setMore] = useState(false);
   const [sheet,setSheet] = useState(false), [pay,setPay] = useState(null), [done,setDone] = useState(null), [free,setFree] = useState(null);
@@ -3015,7 +3040,7 @@ const PagePos = ({db,com,setTab,biz,profile}) => {
   const inCart = id => cart.filter(x=>x.pid===id).reduce((a,x)=>a+x.qty,0);
   const add = (p,qty=1) => setCart(c=>{ const i=p.id?c.findIndex(x=>x.pid===p.id):-1;
     if(i>=0) return c.map((x,j)=>j===i?{...x,qty:Math.round((x.qty+qty)*1000)/1000}:x);
-    return [...c,{key:uid(),pid:p.id||'',name:p.name,price:Number(p.price)||0,cost:Number(p.cost)||0,track:!!p.track,qty}]; });
+    return [...c,{key:uid(),pid:p.id||'',name:p.name,price:p.id?conv(p):Number(p.price)||0,cost:p.id?costMain(p):Number(p.cost)||0,track:!!p.track,qty,cur:saleCur}]; });
   const setLine = (k,v) => setCart(c=>v<=0?c.filter(x=>x.key!==k):c.map(x=>x.key===k?{...x,qty:v}:x));
   const sub=Math.round(cart.reduce((a,x)=>a+x.qty*x.price,0)*100)/100, dsc=Math.min(sub,Math.max(0,Number(disc)||0)), total=Math.round((sub-dsc)*100)/100;
   const nItems=cart.reduce((a,x)=>a+x.qty,0);
@@ -3026,9 +3051,12 @@ const PagePos = ({db,com,setTab,biz,profile}) => {
   const pc = payCalc(pay,total);
   const finish = () => {
     if(!cart.length||!pc.ok) return;
-    const s={id:uid(),branch:com.branch,day:todayKey(),ts:new Date().toISOString(),items:cart.map(({key,...i})=>i),total,
-      cost:Math.round(cart.reduce((a,x)=>a+x.qty*x.cost,0)*100)/100,discount:dsc,pay:pay.method,split:pc.split,received:pc.received||0,change:pc.change||0,
+    if(saleCur!==main&&!rSale){ act.flash&&act.flash('Falta el tipo de cambio de '+saleCur+' en Ajustes → Monedas y cuentas.'); return; }
+    const r=saleCur===main?1:rSale, r2=v=>Math.round((Number(v)||0)*r*100)/100;
+    const s={id:uid(),branch:com.branch,day:todayKey(),ts:new Date().toISOString(),items:cart.map(({key,cur,...i})=>saleCur===main?i:{...i,price:r2(i.price),priceCur:i.price}),total:r2(total),
+      cost:Math.round(cart.reduce((a,x)=>a+x.qty*x.cost,0)*100)/100,discount:r2(dsc),pay:pay.method,split:Object.fromEntries(Object.entries(pc.split).map(([k,v])=>[k,r2(v)])),received:r2(pc.received||0),change:r2(pc.change||0),
       client:client.trim(),note:'',status:'ok',shift:com.openShift?com.openShift.id:''};
+    if(saleCur!==main) Object.assign(s,{cur:saleCur,rate:r,totalCur:total,splitCur:pc.split,receivedCur:pc.received||0,changeCur:pc.change||0,discountCur:dsc});
     com.saveSale(s,null); setDone(s); setPay(null); setCart([]); setDisc(''); setClient(''); setSheet(false);
   };
   const bills=[20,50,100,200,500,1000].filter(b=>b>total).slice(0,4);
@@ -3037,7 +3065,7 @@ const PagePos = ({db,com,setTab,biz,profile}) => {
     <div class=${'page fade-up pos-page'+(cart.length?' cart-on':'')}>
       <div class="page-header">
         <div class="col"><h2 class="h1">Vender</h2>
-          <p class="muted">${bn?bn+' · ':''}${com.openShift?`Caja abierta desde las ${hhmm(com.openShift.openedAt)}`:'Caja cerrada'}</p></div>
+          <p class="muted">${saleCur!==main?html`<b style="color:var(--ink)">Cobrando en ${saleCur}</b> · `:''}${bn?bn+' · ':''}${com.openShift?`Caja abierta desde las ${hhmm(com.openShift.openedAt)}`:'Caja cerrada'}</p></div>
         <div class="rowx" style="gap:8px">
           ${!com.openShift&&html`<button class="btn-g" onClick=${()=>setTab('cash')}><${Ic} n="cash" s=${14}/>Abrir caja</button>`}
           <button class="btn-g" onClick=${()=>setTab('sales')}><${Ic} n="receipt" s=${14}/>Ventas de hoy</button>
@@ -3062,7 +3090,7 @@ const PagePos = ({db,com,setTab,biz,profile}) => {
                 ${n>0&&html`<span class="qty-badge num">${fmtQty(n)}</span>`}
                 ${p.img&&html`<img src=${p.img} alt="" class="prod-img" loading="lazy"/>`}
                 <span class="ellip2" style="font-weight:600;font-size:13px;line-height:1.3">${p.name}</span>
-                <span class="rowx" style="justify-content:space-between;width:100%;gap:6px"><b class="num">${fmtMoney(p.price)}</b>
+                <span class="rowx" style="justify-content:space-between;width:100%;gap:6px"><b class="num">${M(conv(p))}</b>
                   ${p.track&&html`<span class="tiny num" style=${{color:st<=0?'var(--bad)':st<=(Number(p.min)||0)?'var(--warn)':'var(--ink-3)'}}>${fmtQty(st)} disp.</span>`}</span>
               </button>`; })}</div>`}
         </div>
@@ -3077,13 +3105,13 @@ const PagePos = ({db,com,setTab,biz,profile}) => {
           ${cart.length===0&&html`<p class="muted cart-empty" style="padding:16px 0;text-align:center">Toca un producto para agregarlo.</p>`}
           <div class="cart-lines">${cart.map(x=>html`
             <div class="list-row" style="padding:8px 0">
-              <div style="flex:1;min-width:0"><p class="ellip" style="font-size:13px;font-weight:500">${x.name}</p><p class="tiny num">${fmtMoney(x.price)}</p></div>
+              <div style="flex:1;min-width:0"><p class="ellip" style="font-size:13px;font-weight:500">${x.name}</p><p class="tiny num">${M(x.price)}</p></div>
               <div class="stepper">
                 <button aria-label="Quitar uno" onClick=${()=>setLine(x.key,Math.round((x.qty-1)*1000)/1000)}><${Ic} n="minus" s=${13}/></button>
                 <span class="num">${fmtQty(x.qty)}</span>
                 <button aria-label="Agregar uno" onClick=${()=>setLine(x.key,Math.round((x.qty+1)*1000)/1000)}><${Ic} n="plus" s=${13}/></button>
               </div>
-              <b class="num" style="min-width:64px;text-align:right;font-size:13px">${fmtMoney(x.qty*x.price)}</b>
+              <b class="num" style="min-width:64px;text-align:right;font-size:13px">${M(x.qty*x.price)}</b>
             </div>`)}</div>
           ${cart.length>0&&html`
             <button class="btn-g cart-more-btn" onClick=${()=>setMore(!more)}>${more?'Ocultar descuento y cliente':'Descuento o cliente'}</button>
@@ -3093,19 +3121,19 @@ const PagePos = ({db,com,setTab,biz,profile}) => {
                 <datalist id="pos-clients">${(db.clients||[]).map(c=>html`<option value=${c.name}/>`)}</datalist></div>
             </div>
             <div style="border-top:1px solid var(--line);padding-top:10px">
-              ${dsc>0&&html`<div class="rowx" style="justify-content:space-between"><span class="muted">Subtotal</span><span class="num">${fmtMoney(sub)}</span></div>
-                <div class="rowx" style="justify-content:space-between"><span class="muted">Descuento</span><span class="num">−${fmtMoney(dsc)}</span></div>`}
-              <div class="rowx" style="justify-content:space-between;margin-top:4px"><b>Total</b><b class="num" style="font-size:22px">${fmtMoney(total)}</b></div>
+              ${dsc>0&&html`<div class="rowx" style="justify-content:space-between"><span class="muted">Subtotal</span><span class="num">${M(sub)}</span></div>
+                <div class="rowx" style="justify-content:space-between"><span class="muted">Descuento</span><span class="num">−${M(dsc)}</span></div>`}
+              <div class="rowx" style="justify-content:space-between;margin-top:4px"><b>Total</b><b class="num" style="font-size:22px">${M(total)}</b></div>
             </div>`}
           <button class="btn-p" style="width:100%;justify-content:center;min-height:46px;font-size:15px" disabled=${!cart.length}
-            onClick=${()=>{ setSheet(false); setPay({method:'efectivo',recv:'',split:{efectivo:'',tarjeta:'',transferencia:''}}); }}>Cobrar ${fmtMoney(total)}</button>
+            onClick=${()=>{ setSheet(false); setPay({method:'efectivo',recv:'',split:{efectivo:'',tarjeta:'',transferencia:''}}); }}>Cobrar ${M(total)}</button>
         </div>
       </div>
 
 
       <${Modal} open=${!!pay} onClose=${()=>setPay(null)} title="Cobrar">
         ${pay&&html`<div class="stack" style="gap:14px">
-          <p class="num" style="font-size:34px;font-weight:700;text-align:center;letter-spacing:-0.02em">${fmtMoney(total)}</p>
+          <p class="num" style="font-size:34px;font-weight:700;text-align:center;letter-spacing:-0.02em">${M(total)}</p>
           <div class="seg">${[...Object.entries(PAY),['mixto','Mixto']].map(([k,l])=>html`<button class=${pay.method===k?'on':''} onClick=${()=>setPay({...pay,method:k})}>${l}</button>`)}</div>
           ${pay.method==='efectivo'&&html`<div>
             <label class="lbl">Recibido</label>
@@ -3113,14 +3141,14 @@ const PagePos = ({db,com,setTab,biz,profile}) => {
               style="font-size:20px;font-weight:600;min-height:48px" onKeyDown=${e=>{ if(e.key==='Enter') finish(); }}/>
             <div class="rowx" style="flex-wrap:wrap;gap:6px;margin-top:8px">
               <button class="tab-pill" onClick=${()=>setPay({...pay,recv:String(total)})}>Exacto</button>
-              ${bills.map(b=>html`<button class="tab-pill num" onClick=${()=>setPay({...pay,recv:String(b)})}>${fmtMoney(b)}</button>`)}
+              ${bills.map(b=>html`<button class="tab-pill num" onClick=${()=>setPay({...pay,recv:String(b)})}>${M(b)}</button>`)}
             </div></div>`}
           ${pay.method==='mixto'&&html`<div class="stack" style="gap:8px">${Object.entries(PAY).map(([k,l])=>html`<div class="rowx">
             <span class="muted" style="width:110px;flex-shrink:0">${l}</span>
             <input type="number" inputmode="decimal" min="0" value=${pay.split[k]} onInput=${e=>setPay({...pay,split:{...pay.split,[k]:e.target.value}})} placeholder="0"/></div>`)}</div>`}
           ${(pay.method==='efectivo'||pay.method==='mixto')&&html`<div class="card" style=${{padding:'12px 14px',textAlign:'center',background:pc.falta>0?'var(--bad-soft)':'var(--good-soft)'}}>
-            ${pc.falta>0?html`<p style="color:var(--bad);font-weight:600">Falta ${fmtMoney(pc.falta)}</p>`
-              :html`<p class="muted">Cambio</p><p class="num" style="font-size:26px;font-weight:700;color:var(--good)">${fmtMoney(pc.change||0)}</p>`}
+            ${pc.falta>0?html`<p style="color:var(--bad);font-weight:600">Falta ${M(pc.falta)}</p>`
+              :html`<p class="muted">Cambio</p><p class="num" style="font-size:26px;font-weight:700;color:var(--good)">${M(pc.change||0)}</p>`}
             ${pay.method==='mixto'&&pc.change>0&&!pc.ok&&html`<p class="tiny" style="color:var(--bad)">Solo se puede dar cambio de lo pagado en efectivo.</p>`}
           </div>`}
           <button class="btn-p" style="width:100%;justify-content:center;min-height:46px;font-size:15px" disabled=${!pc.ok} onClick=${finish}>Confirmar venta</button>
@@ -3130,9 +3158,9 @@ const PagePos = ({db,com,setTab,biz,profile}) => {
       <${Modal} open=${!!done} onClose=${()=>setDone(null)} title="Venta registrada">
         ${done&&html`<div class="stack" style="gap:14px;text-align:center">
           <div class="empty-ic" style="background:var(--good-soft);color:var(--good);margin:0 auto"><${Ic} n="check" s=${20}/></div>
-          <p class="num" style="font-size:26px;font-weight:700">${fmtMoney(done.total)}</p>
+          <p class="num" style="font-size:26px;font-weight:700">${fmtCur(saleDisp(done).total,saleDisp(done).cur)}</p>
           ${done.change>0&&html`<div class="card" style="padding:12px;background:var(--good-soft)"><p class="muted">Cambio a entregar</p>
-            <p class="num" style="font-size:30px;font-weight:700;color:var(--good)">${fmtMoney(done.change)}</p></div>`}
+            <p class="num" style="font-size:30px;font-weight:700;color:var(--good)">${fmtCur(saleDisp(done).change,saleDisp(done).cur)}</p></div>`}
           <${TicketButtons} s=${done} ctx=${{biz,profile,branchName:bn}}/>
           <button class="btn-p" style="width:100%;justify-content:center;min-height:44px" onClick=${()=>setDone(null)}>Nueva venta</button>
         </div>`}
@@ -3201,7 +3229,7 @@ const PageProducts = ({db,put,com}) => {
               <p class="tiny ellip">${[p.cat,p.code,mg!==null?`Costo ${fmtMoney(p.cost)} · margen ${mg}%`:''].filter(Boolean).join(' · ')||'Sin categoría'}${p.active===false?' · Oculto':''}</p>
             </div>
             ${p.track&&html`<span class=${'badge num '+(isLow(p)?'b-warn':'b-mute')}>${fmtQty(stockOf(p))} disp.</span>`}
-            <b class="num" style="min-width:64px;text-align:right">${fmtMoney(p.price)}</b>
+            <b class="num" style="min-width:64px;text-align:right">${fmtCur(p.price,p.cur)}</b>
             ${p.track&&html`<button class="btn-g" style="min-height:28px;font-size:12px" onClick=${e=>{ e.stopPropagation(); setEnt({p,qty:'',cost:'',asExp:true}); }}>+ Entrada</button>`}
           </div>`; })}</div>`}
 
@@ -3211,7 +3239,9 @@ const PageProducts = ({db,put,com}) => {
             <${ImgPick} value=${f.img||''} label="foto" folder="productos" max=${640} hint="Se ve en el punto de venta." onChange=${url=>setF(x=>({...x,img:url}))}/></div>
           <div><label class="lbl">Nombre</label><input value=${f.name} onInput=${e=>setF({...f,name:e.target.value})} placeholder="Ej. Concha de vainilla" autoFocus/></div>
           <div class="grid2">
-            <div><label class="lbl">Precio de venta</label><input type="number" inputmode="decimal" min="0" step="0.01" value=${f.price} onInput=${e=>setF({...f,price:e.target.value})} placeholder="0"/></div>
+            <div><label class="lbl">Precio de venta</label>
+              <div class="rowx" style="gap:6px"><input type="number" inputmode="decimal" min="0" step="0.01" value=${f.price} onInput=${e=>setF({...f,price:e.target.value})} placeholder="0" style="flex:1;min-width:0"/>
+              ${(APP.multi||f.cur)&&html`<select value=${f.cur||APP.mainCur||'MXN'} onChange=${e=>setF({...f,cur:e.target.value})} aria-label="Moneda del precio" style="width:84px;flex-shrink:0">${CURS.map(([c])=>html`<option value=${c}>${c}</option>`)}</select>`}</div></div>
             <div><label class="lbl">Costo (opcional)</label><input type="number" inputmode="decimal" min="0" step="0.01" value=${f.cost} onInput=${e=>setF({...f,cost:e.target.value})} placeholder="Para saber tu ganancia"/></div>
           </div>
           <div class="grid2">
@@ -3408,7 +3438,7 @@ const App = () => {
   APP.mainCur = APP.multi&&profile.mainCur ? profile.mainCur : 'MXN';
   APP.workCur = APP.multi&&profile.workCur ? profile.workCur : APP.mainCur;
   APP.accounts = APP.multi&&Array.isArray(profile.accounts) ? profile.accounts : [];
-  APP.rates = (APP.multi&&profile.rates)||{};
+  APP.rates = (profile&&profile.rates)||{};
   APP.plan = plan; APP.biz = (profile&&profile.bizType)==='comercio' ? 'comercio' : 'servicios';
   APP.members = APP.biz!=='comercio' && (PLANS[plan]||PLANS.profesional).feat.includes('team') && profile && profile.teamMode ? members : [];
   // ── Comercio: ventas, existencias y sucursales ──
