@@ -649,7 +649,7 @@ let sb = null;
 if(SUPA_KEY){
   try{ sb = (await import('https://esm.sh/@supabase/supabase-js@2')).createClient(SUPA_URL,SUPA_KEY); }catch{}
 }
-const KEYS = ['txns','appts','projects','goals','clients','docs','services','recurring','products','shifts'];
+const KEYS = ['txns','appts','projects','goals','clients','docs','services','recurring','products','shifts','fx'];
 
 // ── UTILS ──────────────────────────────────────────────────────────────────
 const pad = n => String(n).padStart(2,'0');
@@ -659,7 +659,17 @@ const load = (k,fb) => { try{const v=localStorage.getItem(k);return v?JSON.parse
 const save = (k,v) => { try{localStorage.setItem(k,JSON.stringify(v));}catch{} };
 const uid  = () => Date.now()+Math.random().toString(36).slice(2,6);
 const fmtDate = d => new Date(d+'T12:00:00').toLocaleDateString('es-MX',{weekday:'short',day:'numeric',month:'short'});
-const fmtMoney = n => { const v=Number(n)||0, dec=Math.abs(v%1)>0.004?2:0; return new Intl.NumberFormat('es-MX',{style:'currency',currency:'MXN',minimumFractionDigits:dec,maximumFractionDigits:dec}).format(v); };
+const fmtMoney = n => { const v=Number(n)||0, dec=Math.abs(v%1)>0.004?2:0; return new Intl.NumberFormat('es-MX',{style:'currency',currency:APP.mainCur||'MXN',currencyDisplay:'narrowSymbol',minimumFractionDigits:dec,maximumFractionDigits:dec}).format(v); };
+const CURS = [['MXN','Peso mexicano'],['USD','Dólar estadounidense'],['EUR','Euro'],['CAD','Dólar canadiense'],['GBP','Libra esterlina'],['COP','Peso colombiano'],
+  ['ARS','Peso argentino'],['CLP','Peso chileno'],['PEN','Sol peruano'],['GTQ','Quetzal'],['BRL','Real brasileño'],['JPY','Yen japonés']];
+// Monto en una moneda: "$100 USD", "€80 EUR". En la moneda principal se ve igual que siempre.
+const fmtCur = (n,cur) => { cur=cur||APP.mainCur||'MXN'; if(cur===(APP.mainCur||'MXN')) return fmtMoney(n);
+  const v=Number(n)||0, dec=Math.abs(v%1)>0.004?2:0;
+  let t; try{ t=new Intl.NumberFormat('es-MX',{style:'currency',currency:cur,currencyDisplay:'narrowSymbol',minimumFractionDigits:dec,maximumFractionDigits:dec}).format(v); }catch(_){ t=v.toFixed(dec); }
+  return t+' '+cur; };
+// Cuánto vale 1 unidad de "cur" en la moneda principal (según Ajustes → Monedas).
+const rateOf = cur => !cur||cur===(APP.mainCur||'MXN') ? 1 : Number((APP.rates||{})[cur])||0;
+const fmtRate = r => (Number(r)||0).toLocaleString('es-MX',{maximumFractionDigits:4});
 const fmtMonth = ym => { const s=new Date(ym+'-15T12:00:00').toLocaleDateString('es-MX',{month:'long',year:'numeric'}); return s[0].toUpperCase()+s.slice(1); };
 const shiftMonth = (ym,n) => { const [y,m]=ym.split('-').map(Number); const d=new Date(y,m-1+n,1); return `${d.getFullYear()}-${pad(d.getMonth()+1)}`; };
 const sum = (list,type) => list.filter(t=>t.type===type).reduce((s,t)=>s+(Number(t.amount)||0),0);
@@ -1189,11 +1199,18 @@ const TxnForm = ({db,put}) => {
   const today = todayKey();
   const {txns,projects} = db;
   const [f,setF] = useState(null);
-  const blank = type => ({type,amount:'',category:FCATS[type][0],note:'',date:today,projectId:''});
+  const defAcc = cur => ((APP.accounts||[]).find(a=>a.cur===cur)||{}).id||'';
+  const blank = type => { const cur=APP.multi?(APP.workCur||APP.mainCur):APP.mainCur;
+    return {type,amount:'',category:FCATS[type][0],note:'',date:today,projectId:'',cur,accountId:APP.multi?defAcc(cur):'',rate:rateOf(cur)?String(rateOf(cur)):''}; };
+  const foreign = f && APP.multi && f.cur && f.cur!==APP.mainCur;
+  const mainAmt = f ? (foreign ? Math.round((Number(f.amount)||0)*(Number(f.rate)||0)*100)/100 : Number(f.amount)||0) : 0;
   const saveF = () => {
     if(!Number(f.amount))return;
+    if(foreign&&!Number(f.rate))return;
     const {repeat,...rest} = f;
-    let item = {...rest,amount:Number(f.amount)};
+    let item = {...rest,amount:mainAmt};
+    if(APP.multi){ item.cur=f.cur||APP.mainCur; item.amountCur=Number(f.amount); item.rate=foreign?Number(f.rate):1; }
+    else { delete item.cur; delete item.rate; delete item.accountId; delete item.amountCur; }
     if(repeat&&!f.id&&f.type==='expense'){
       const rid=uid();
       put('recurring',[...(db.recurring||[]),{id:rid,amount:item.amount,category:item.category,note:item.note,day:Number((item.date||todayKey()).slice(8))||1,
@@ -1237,7 +1254,7 @@ const TxnForm = ({db,put}) => {
       setScan({ok:true,msg:'Listo. Revisa los datos antes de guardar.'});
     }catch(err){ setScan({err:'No se pudo procesar la foto. Intenta con otra.'}); }
   };
-  act.editTxn = t => setF({projectId:'',...t,amount:String(t.amount)});
+  act.editTxn = t => setF({projectId:'',accountId:'',...t,cur:t.cur||APP.mainCur,amount:String(t.amountCur!=null?t.amountCur:t.amount),rate:String(t.rate||rateOf(t.cur||APP.mainCur)||'')});
   return html`<div>
       <input ref=${fileRef} type="file" accept="image/*" capture="environment" style="display:none" onChange=${onPhoto}/>
       <${Modal} open=${!!f} onClose=${()=>setF(null)} title=${f&&f.id?'Editar movimiento':'Nuevo movimiento'}>
@@ -1251,7 +1268,16 @@ const TxnForm = ({db,put}) => {
             </button>
             ${scan&&scan.err&&html`<p class="tiny" style="color:var(--bad);margin-top:-4px">${scan.err}</p>`}
             ${scan&&scan.ok&&html`<p class="tiny" style="color:var(--good);margin-top:-4px">${scan.msg}</p>`}`}
-          <div><label class="lbl">Monto</label><input type="number" inputmode="decimal" min="0" value=${f.amount} onInput=${e=>setF({...f,amount:e.target.value})} placeholder="0" autoFocus/></div>
+          <div><label class="lbl">Monto${APP.multi?` (${f.cur||APP.mainCur})`:''}</label><input type="number" inputmode="decimal" min="0" value=${f.amount} onInput=${e=>setF({...f,amount:e.target.value})} placeholder="0" autoFocus/></div>
+          ${APP.multi&&html`<div class="grid2">
+            <div><label class="lbl">Moneda</label><select value=${f.cur||APP.mainCur} onChange=${e=>{const c=e.target.value; setF({...f,cur:c,accountId:defAcc(c),rate:rateOf(c)?String(rateOf(c)):''});}}>
+              ${CURS.map(([c,n])=>html`<option value=${c}>${c} · ${n}</option>`)}</select></div>
+            <div><label class="lbl">Cuenta</label><select value=${f.accountId||''} onChange=${e=>{const a=(APP.accounts||[]).find(x=>x.id===e.target.value); setF({...f,accountId:e.target.value,...(a&&a.cur!==f.cur?{cur:a.cur,rate:rateOf(a.cur)?String(rateOf(a.cur)):''}:{})});}}>
+              <option value="">Sin cuenta</option>${(APP.accounts||[]).map(a=>html`<option value=${a.id}>${a.name} (${a.cur})</option>`)}</select></div>
+          </div>`}
+          ${foreign&&html`<div><label class="lbl">Tipo de cambio</label>
+            <div class="rowx" style="gap:8px"><span class="muted" style="white-space:nowrap">1 ${f.cur} =</span><input type="number" inputmode="decimal" min="0" step="any" value=${f.rate} onInput=${e=>setF({...f,rate:e.target.value})} placeholder="0"/><span class="muted">${APP.mainCur}</span></div>
+            <p class="tiny" style="margin-top:6px">${Number(f.rate)?`Equivale a ${fmtMoney(mainAmt)} en tus reportes.`:'Escribe el tipo de cambio para sumarlo a tus reportes.'}</p></div>`}
           <div class="grid2">
             <div><label class="lbl">Categoría</label><select value=${f.category} onChange=${e=>setF({...f,category:e.target.value})}>${cats.map(c=>html`<option value=${c}>${c}</option>`)}</select></div>
             <div><label class="lbl">Fecha</label><input type="date" value=${f.date} onInput=${e=>setF({...f,date:e.target.value})}/></div>
@@ -1691,16 +1717,39 @@ const PageFinance = ({db,put}) => {
 
 
   const pfx = scope==='mes'?ym:ym.slice(0,4);
-  const inP = txns.filter(t=>(t.date||'').startsWith(pfx));
-  const inc = sum(inP,'income'), exp = sum(inP,'expense'), bal = inc-exp;
+  const [curF,setCurF] = useState('todas');
+  const main = APP.mainCur||'MXN', tc = t => t.cur||main;
+  const allP = txns.filter(t=>(t.date||'').startsWith(pfx));
+  const usedCurs = APP.multi ? [...new Set([main,...allP.map(tc)])] : [];
+  const cf = APP.multi&&curF!=='todas'&&usedCurs.includes(curF) ? curF : 'todas';
+  const inP = cf==='todas' ? allP : allP.filter(t=>tc(t)===cf);
+  const sumC = (l,tp) => l.filter(t=>t.type===tp).reduce((s,t)=>s+(Number(t.amountCur!=null?t.amountCur:t.amount)||0),0);
+  const inc = cf==='todas'?sum(inP,'income'):sumC(inP,'income'), exp = cf==='todas'?sum(inP,'expense'):sumC(inP,'expense'), bal = inc-exp;
+  const money = v => cf==='todas'?fmtMoney(v):fmtCur(v,cf);
   const list = inP.filter(t=>kind==='todos'||t.type===kind).sort((a,b)=>b.date.localeCompare(a.date));
+  // Cuentas (Ajustes → Monedas) y cambios de moneda entre ellas
+  const accs = APP.multi ? (APP.accounts||[]) : [];
+  const fxs = db.fx||[];
+  const accBal = a => { let b=Number(a.opening)||0;
+    txns.forEach(t=>{ if(t.accountId===a.id){ const v=Number(t.amountCur!=null?t.amountCur:t.amount)||0; b+=t.type==='income'?v:-v; } });
+    fxs.forEach(x=>{ if(x.fromAcc===a.id) b-=Number(x.fromAmt)||0; if(x.toAcc===a.id) b+=Number(x.toAmt)||0; }); return b; };
+  const accName = id => (accs.find(a=>a.id===id)||{name:'Cuenta borrada'}).name;
+  const accCur = id => (accs.find(a=>a.id===id)||{}).cur||main;
+  const totalMain = accs.reduce((s,a)=>s+accBal(a)*rateOf(a.cur),0);
+  const missingRate = accs.some(a=>!rateOf(a.cur));
+  const [xf,setXf] = useState(null);
+  const newXf = () => { const from=accs.find(a=>a.cur!==main)||accs[0]; const to=accs.find(a=>a.cur!==(from&&from.cur))||accs[1]||accs[0];
+    setXf({date:today,fromAcc:from?from.id:'',fromAmt:'',toAcc:to?to.id:'',toAmt:'',note:''}); };
+  const saveXf = () => { if(!xf.fromAcc||!xf.toAcc||xf.fromAcc===xf.toAcc||!Number(xf.fromAmt)||!Number(xf.toAmt))return;
+    put('fx',upsert(fxs,{...xf,fromAmt:Number(xf.fromAmt),toAmt:Number(xf.toAmt)})); setXf(null); };
+  const xRate = x => Number(x.fromAmt)&&Number(x.toAmt) ? Number(x.toAmt)/Number(x.fromAmt) : 0;
   const byDay={}; list.forEach(t=>{(byDay[t.date]=byDay[t.date]||[]).push(t);});
   const pName = id => (projects.find(p=>p.id===id)||{}).name;
 
   return html`
     <div class="page fade-up">
       <div class="page-header">
-        <div class="col"><h2 class="h1">Ingresos y egresos</h2><p class="muted">${scope==='mes'?fmtMonth(ym):`Año ${ym.slice(0,4)}`}</p></div>
+        <div class="col"><h2 class="h1">Ingresos y egresos</h2><p class="muted">${scope==='mes'?fmtMonth(ym):`Año ${ym.slice(0,4)}`}${APP.multi&&APP.workCur!==main?html` · <b style="color:var(--ink)">Trabajando en ${APP.workCur}</b>`:''}</p></div>
         <div class="rowx" style="gap:8px">
           <button class="btn-g" onClick=${()=>act.newTxn('expense')}><${Ic} n="down" s=${14}/>Gasto</button>
           <button class="btn-p" onClick=${()=>act.newTxn('income')}><${Ic} n="up" s=${14} c="var(--on-acc)"/>Ingreso</button>
@@ -1724,13 +1773,38 @@ const PageFinance = ({db,put}) => {
         ].map(s=>html`
           <div class="card" style="padding:14px">
             <div class="rowx" style="gap:8px;margin-bottom:6px"><div class="chip" style=${{background:s.bg,width:26,height:26,borderRadius:9}}><${Ic} n=${s.i} s=${13} c=${s.c}/></div><span class="muted">${s.l}</span></div>
-            <p class="num" style="font-size:19px;font-weight:700;letter-spacing:-0.3px">${fmtMoney(s.v)}</p>
+            <p class="num" style="font-size:19px;font-weight:700;letter-spacing:-0.3px">${money(s.v)}</p>
           </div>`)}
       </div>
 
+      ${APP.multi&&html`<div class="card" style="margin-bottom:16px">
+        <${CardHead} title="Cuentas" action=${accs.length>=2?'Cambiar moneda':''} onAction=${newXf}/>
+        ${accs.length===0&&html`<p class="muted" style="padding:6px 0">Agrega tus cuentas en Ajustes → Monedas (por ejemplo Efectivo MXN y Cuenta USD).</p>`}
+        ${accs.map(a=>{ const b=accBal(a); return html`
+          <div class="list-row">
+            <div class="chip" style="background:var(--surface-2);font-size:10px;font-weight:700;width:38px">${a.cur}</div>
+            <div style="flex:1;min-width:0"><p class="ellip" style="font-size:13px;font-weight:500">${a.name}</p>
+              ${a.cur!==main&&html`<p class="tiny">${rateOf(a.cur)?`≈ ${fmtMoney(b*rateOf(a.cur))} · 1 ${a.cur} = ${fmtRate(rateOf(a.cur))} ${main}`:'Falta el tipo de cambio en Ajustes → Monedas'}</p>`}</div>
+            <b class="num" style=${{color:b<0?'var(--bad)':'inherit'}}>${fmtCur(b,a.cur)}</b>
+          </div>`; })}
+        ${accs.length>0&&html`<div class="rowx" style="justify-content:space-between;padding:10px 0 2px;border-top:1px solid var(--line);margin-top:4px">
+          <span class="muted">Total en ${main}${missingRate?' (sin las cuentas que no tienen tipo de cambio)':''}</span><b class="num">${fmtMoney(totalMain)}</b></div>`}
+        ${fxs.length>0&&html`<p class="lbl" style="margin-top:14px">Cambios de moneda</p>
+          ${[...fxs].sort((a,b)=>(b.date||'').localeCompare(a.date||'')).slice(0,5).map(x=>html`
+            <div class="list-row" style="cursor:pointer" onClick=${()=>setXf({...x,fromAmt:String(x.fromAmt),toAmt:String(x.toAmt)})}>
+              <div class="chip" style="background:var(--surface-2)"><${Ic} n="repeat" s=${14}/></div>
+              <div style="flex:1;min-width:0"><p class="ellip" style="font-size:13px;font-weight:500">${accName(x.fromAcc)} → ${accName(x.toAcc)}</p>
+                <p class="tiny">${fmtDate(x.date)} · 1 ${accCur(x.fromAcc)} = ${fmtRate(xRate(x))} ${accCur(x.toAcc)}${x.note?` · ${x.note}`:''}</p></div>
+              <div style="text-align:right"><p class="num" style="font-size:13px;font-weight:700">−${fmtCur(x.fromAmt,accCur(x.fromAcc))}</p><p class="tiny num">+${fmtCur(x.toAmt,accCur(x.toAcc))}</p></div>
+            </div>`)}`}
+      </div>`}
+
       <div class="rowx" style="margin-bottom:14px;overflow-x:auto">
         ${[['todos','Todos'],['income','Ingresos'],['expense','Gastos']].map(([v,l])=>html`<button class=${'tab-pill'+(kind===v?' active':'')} onClick=${()=>setKind(v)}>${l}</button>`)}
+        ${usedCurs.length>1&&html`<span style="width:1px;height:20px;background:var(--line);margin:0 4px;flex-shrink:0"></span>
+          <div class="rowx" style="gap:inherit;flex-shrink:0">${['todas',...usedCurs].map(c=>html`<button class=${'tab-pill'+(cf===c?' active':'')} onClick=${()=>setCurF(c)}>${c==='todas'?'Todas las monedas':c}</button>`)}</div>`}
       </div>
+      ${cf!=='todas'&&html`<p class="tiny" style="margin:-6px 0 12px 4px">Mostrando solo movimientos en ${cf}; los totales están en ${cf}.</p>`}
 
       ${list.length===0&&html`<${Empty} emo="💸" title="Sin movimientos" text="Registra tu primer ingreso o gasto de este periodo."/>`}
       ${Object.entries(byDay).map(([day,ts])=>html`
@@ -1745,9 +1819,11 @@ const PageFinance = ({db,put}) => {
                 <div class="chip" style=${{background:t.type==='income'?'var(--pink-soft)':'var(--violet-soft)'}}><${Ic} n=${t.type==='income'?'up':'down'} s=${15} c=${t.type==='income'?C_INC:C_EXP}/></div>
                 <div style="flex:1;min-width:0">
                   <p class="ellip" style="font-size:13px;font-weight:500">${t.note||t.category}</p>
-                  <p class="tiny ellip">${t.category}${pName(t.projectId)?` · ${pName(t.projectId)}`:''}</p>
+                  <p class="tiny ellip">${t.category}${pName(t.projectId)?` · ${pName(t.projectId)}`:''}${APP.multi&&t.accountId?` · ${accName(t.accountId)}`:''}</p>
                 </div>
-                <p class="num" style="font-size:14px;font-weight:700;flex-shrink:0">${t.type==='income'?'+':'−'}${fmtMoney(t.amount)}</p>
+                ${t.cur&&t.cur!==main
+                  ?html`<div style="text-align:right;flex-shrink:0"><p class="num" style="font-size:14px;font-weight:700">${t.type==='income'?'+':'−'}${fmtCur(t.amountCur,t.cur)}</p><p class="tiny num">≈ ${fmtMoney(t.amount)} · TC ${fmtRate(t.rate)}</p></div>`
+                  :html`<p class="num" style="font-size:14px;font-weight:700;flex-shrink:0">${t.type==='income'?'+':'−'}${fmtMoney(t.amount)}</p>`}
                 ${t.virtual?html`<button class="icon-btn" onClick=${()=>act.goSales(t.date)} aria-label="Ver ventas del día"><${Ic} n="right" s=${14}/></button>`
                   :html`<button class="icon-btn" onClick=${()=>act.editTxn(t)} aria-label="Editar"><${Ic} n="edit" s=${14}/></button>`}
               </div>`)}
@@ -1767,6 +1843,27 @@ const PageFinance = ({db,put}) => {
             <b class="num">${fmtMoney(r.amount)}</b>
           </div>`)}
       </div>
+
+      <${Modal} open=${!!xf} onClose=${()=>setXf(null)} title=${xf&&xf.id?'Editar cambio de moneda':'Cambiar moneda'}>
+        ${xf&&html`<div class="stack" style="gap:12px">
+          <p class="tiny" style="margin-top:-4px">Mueve dinero de una cuenta a otra. No cuenta como ingreso ni como gasto.</p>
+          <div class="grid2">
+            <div><label class="lbl">Sale de</label><select value=${xf.fromAcc} onChange=${e=>setXf({...xf,fromAcc:e.target.value})}>${accs.map(a=>html`<option value=${a.id}>${a.name} (${a.cur})</option>`)}</select></div>
+            <div><label class="lbl">Monto que sale (${accCur(xf.fromAcc)})</label><input type="number" inputmode="decimal" min="0" step="any" value=${xf.fromAmt} onInput=${e=>setXf({...xf,fromAmt:e.target.value})} placeholder="0" autoFocus/></div>
+          </div>
+          <div class="grid2">
+            <div><label class="lbl">Entra a</label><select value=${xf.toAcc} onChange=${e=>setXf({...xf,toAcc:e.target.value})}>${accs.map(a=>html`<option value=${a.id}>${a.name} (${a.cur})</option>`)}</select></div>
+            <div><label class="lbl">Monto que recibes (${accCur(xf.toAcc)})</label><input type="number" inputmode="decimal" min="0" step="any" value=${xf.toAmt} onInput=${e=>setXf({...xf,toAmt:e.target.value})} placeholder="0"/></div>
+          </div>
+          ${xf.fromAcc===xf.toAcc&&html`<p class="tiny" style="color:var(--bad)">Elige dos cuentas distintas.</p>`}
+          ${xRate(xf)>0&&xf.fromAcc!==xf.toAcc&&html`<p class="tiny">Tipo de cambio de esta operación: 1 ${accCur(xf.fromAcc)} = ${fmtRate(xRate(xf))} ${accCur(xf.toAcc)}${accCur(xf.toAcc)!==accCur(xf.fromAcc)&&xRate(xf)<1?` (1 ${accCur(xf.toAcc)} = ${fmtRate(1/xRate(xf))} ${accCur(xf.fromAcc)})`:''}</p>`}
+          <div class="grid2">
+            <div><label class="lbl">Fecha</label><input type="date" value=${xf.date} onInput=${e=>setXf({...xf,date:e.target.value})}/></div>
+            <div><label class="lbl">Nota (opcional)</label><input value=${xf.note||''} onInput=${e=>setXf({...xf,note:e.target.value})} placeholder="Ej. Casa de cambio"/></div>
+          </div>
+          <${FormActions} isEdit=${!!xf.id} label="Guardar cambio" what="este cambio de moneda" detail="Los saldos de las dos cuentas regresan a como estaban antes de este cambio." onSave=${saveXf} onDelete=${()=>{put('fx',fxs.filter(x=>x.id!==xf.id));setXf(null);}}/>
+        </div>`}
+      <//>
 
       <${Modal} open=${!!rf} onClose=${()=>setRf(null)} title=${rf&&rf.id?'Editar gasto fijo':'Nuevo gasto fijo'}>
         ${rf&&html`<div class="stack" style="gap:12px">
@@ -2365,6 +2462,7 @@ const SET_TABS = [
   ['perfil','Datos personales','user'],
   ['negocio','Negocio','proj'],
   ['docs','Cotizaciones y notas','doc'],
+  ['monedas','Monedas y cuentas','finance'],
   ['equipo','Colaboradores','user'],
   ['cal','Calendario','cal'],
   ['respaldo','Respaldo','download'],
@@ -2383,6 +2481,20 @@ const Settings = ({open,onClose,biz,setBiz,icon,setIcon,profile,setProfile,sessi
   const teamOn = !!(profile&&profile.teamMode);
   const setTeam = v => { setProfile({...(profile||{}),teamMode:v}); setPf({...pf,teamMode:v}); };
   const hasTeamPlan = !team || team.plan==='profesional';
+  const setMulti = v => { const nx={...(profile||{}),multiCur:v};
+    if(v){ nx.mainCur=nx.mainCur||'MXN'; nx.workCur=nx.workCur||nx.mainCur; if(!Array.isArray(nx.accounts)||!nx.accounts.length) nx.accounts=[{id:uid(),name:'Efectivo',cur:nx.mainCur,opening:0}]; }
+    setProfile(nx); setPf(p=>({...p,multiCur:v,mainCur:nx.mainCur,workCur:nx.workCur,accounts:nx.accounts})); };
+  const pAccs = Array.isArray(pf.accounts)?pf.accounts:[];
+  const setAcc = (i,k,v) => setP('accounts',pAccs.map((a,j)=>j===i?{...a,[k]:v}:a));
+  const pMain = pf.mainCur||'MXN';
+  const rateCurs = [...new Set([pf.workCur,...pAccs.map(a=>a.cur)].filter(c=>c&&c!==pMain))];
+  const [rtMsg,setRtMsg] = useState(null);
+  const fetchRates = async () => { setRtMsg({busy:true});
+    try{ const r=await fetch('https://open.er-api.com/v6/latest/'+pMain); const d=await r.json();
+      if(d.result!=='success'||!d.rates) throw 0;
+      const nx={...(pf.rates||{})}; rateCurs.forEach(c=>{ if(d.rates[c]) nx[c]=Math.round(10000/d.rates[c])/10000; });
+      setPf(p=>({...p,rates:nx,ratesAt:todayKey()})); setRtMsg({ok:'Listo. Revisa los valores y dale Guardar cambios.'});
+    }catch(_){ setRtMsg({err:'No se pudo consultar el tipo de cambio. Escríbelo a mano.'}); } };
   const brs = Array.isArray(pf.branches)&&pf.branches.length ? pf.branches : [{id:'main',name:'Principal'}];
   const H = (t,sub) => html`<div style="margin-bottom:14px"><p style="font-size:15px;font-weight:600">${t}</p>${sub&&html`<p class="tiny" style="margin-top:2px">${sub}</p>`}</div>`;
   const body = {
@@ -2432,6 +2544,47 @@ const Settings = ({open,onClose,biz,setBiz,icon,setIcon,profile,setProfile,sessi
         </div>
         <p class="tiny" style="margin-top:-4px">Se suma al total de tus cotizaciones y notas nuevas. Puedes quitarlo en cada documento.</p>
         <div><label class="lbl">Condiciones por defecto</label><textarea rows="3" style="resize:vertical" value=${pf.terms} onInput=${e=>setP('terms',e.target.value)} placeholder="Ej. Anticipo del 50% para apartar la fecha. Precios en MXN."/></div>
+      </div>`,
+    monedas: html`${H('Monedas y cuentas','Registra operaciones en otras monedas y lleva el saldo de cada cuenta por separado.')}
+      <div class="stack" style="gap:14px">
+        <div class="rowx" style="justify-content:space-between;gap:14px;padding:12px;background:var(--surface-2);border-radius:8px">
+          <div><p class="h3">Usar varias monedas</p><p class="tiny" style="margin-top:2px">${pf.multiCur?'Activo: puedes registrar en otras monedas, tener cuentas por moneda y cambiar dinero entre ellas.':'Apagado: todo se registra en tu moneda y la app no muestra nada de monedas.'}</p></div>
+          <${Switch} on=${!!pf.multiCur} onChange=${setMulti} label="Usar varias monedas"/>
+        </div>
+        ${pf.multiCur&&html`
+          <div class="grid2">
+            <div><label class="lbl">Moneda principal</label><select value=${pMain} onChange=${e=>setP('mainCur',e.target.value)}>${CURS.map(([c,n])=>html`<option value=${c}>${c} · ${n}</option>`)}</select>
+              <p class="tiny" style="margin-top:6px">Tus reportes e Inicio se suman en esta moneda. Cambiarla no convierte lo que ya registraste.</p></div>
+            <div><label class="lbl">Moneda en la que trabajas ahora</label><select value=${pf.workCur||pMain} onChange=${e=>setP('workCur',e.target.value)}>${CURS.map(([c,n])=>html`<option value=${c}>${c} · ${n}</option>`)}</select>
+              <p class="tiny" style="margin-top:6px">Lo nuevo que registres en Finanzas sale en esta moneda. Si vas a estar unos meses en otro país, elige su moneda y al volver regresa a la principal.</p></div>
+          </div>
+          <div>
+            <label class="lbl">Cuentas</label>
+            <p class="tiny" style="margin:-2px 0 8px">Cada cuenta lleva su saldo en su propia moneda. El saldo inicial es lo que tenías al empezar a usarla aquí.</p>
+            <div class="stack" style="gap:8px">
+              ${pAccs.map((a,i)=>html`<div class="rowx" style="gap:6px;align-items:flex-end">
+                <div style="flex:2;min-width:0"><input value=${a.name} onInput=${e=>setAcc(i,'name',e.target.value)} placeholder="Ej. Cuenta en dólares" aria-label="Nombre de la cuenta"/></div>
+                <div style="flex:1;min-width:76px"><select value=${a.cur} onChange=${e=>setAcc(i,'cur',e.target.value)} aria-label="Moneda de la cuenta">${CURS.map(([c])=>html`<option value=${c}>${c}</option>`)}</select></div>
+                <div style="flex:1;min-width:84px"><input type="number" inputmode="decimal" step="any" value=${a.opening} onInput=${e=>setAcc(i,'opening',e.target.value)} placeholder="Saldo inicial" aria-label="Saldo inicial"/></div>
+                <button class="icon-btn" aria-label="Quitar cuenta" onClick=${()=>ask('¿Quitar la cuenta "'+(a.name||'sin nombre')+'"?',()=>setP('accounts',pAccs.filter((_,j)=>j!==i)),'Sus movimientos se quedan en Finanzas, pero ya no se mostrará su saldo.')}><${Ic} n="trash" s=${15}/></button>
+              </div>`)}
+            </div>
+            <button class="btn-g" style="margin-top:8px" onClick=${()=>setP('accounts',[...pAccs,{id:uid(),name:'',cur:pf.workCur&&pf.workCur!==pMain?pf.workCur:'USD',opening:0}])}>+ Agregar cuenta</button>
+          </div>
+          ${rateCurs.length>0&&html`<div>
+            <label class="lbl">Tipo de cambio</label>
+            <div class="stack" style="gap:8px">
+              ${rateCurs.map(c=>html`<div class="rowx" style="gap:8px"><span class="muted" style="white-space:nowrap;min-width:52px">1 ${c} =</span>
+                <input type="number" inputmode="decimal" min="0" step="any" value=${(pf.rates||{})[c]||''} onInput=${e=>setP('rates',{...(pf.rates||{}),[c]:Number(e.target.value)||''})} placeholder="0"/><span class="muted">${pMain}</span></div>`)}
+            </div>
+            <div class="rowx" style="margin-top:8px;flex-wrap:wrap;gap:10px">
+              <button class="btn-g" disabled=${rtMsg&&rtMsg.busy} onClick=${fetchRates}>${rtMsg&&rtMsg.busy?'Consultando…':'Actualizar desde internet'}</button>
+              ${pf.ratesAt&&html`<span class="tiny">Último: ${fmtDate(pf.ratesAt)}</span>`}
+            </div>
+            ${rtMsg&&rtMsg.ok&&html`<p class="tiny" style="color:var(--good);margin-top:6px">${rtMsg.ok}</p>`}
+            ${rtMsg&&rtMsg.err&&html`<p class="tiny" style="color:var(--bad);margin-top:6px">${rtMsg.err}</p>`}
+            <p class="tiny" style="margin-top:6px">Es un tipo de cambio de referencia (<a href="https://www.exchangerate-api.com" target="_blank" rel="noopener">Exchange Rate API</a>). Ajústalo al que te dé tu banco o casa de cambio; en cada movimiento también lo puedes cambiar.</p>
+          </div>`}`}
       </div>`,
     equipo: html`${H('Colaboradores','Asigna citas a tu equipo para que cada quien vea sus trabajos en su celular.')}
       <div class="stack" style="gap:12px">
@@ -3192,14 +3345,14 @@ const Onboard = ({biz,onDone}) => {
   </div></div>`;
 };
 
-const EMPTY = {txns:[],appts:[],projects:[],goals:[],clients:[],docs:[],services:[],recurring:[],products:[],shifts:[]};
+const EMPTY = {txns:[],appts:[],projects:[],goals:[],clients:[],docs:[],services:[],recurring:[],products:[],shifts:[],fx:[]};
 const App = () => {
   const [tab,setTab] = useState('home');
   const [showSet,setShowSet] = useState(false);
   const [biz,setBizS] = useState(()=>SUPA_KEY?'':load('ritual-name',''));
   const [icon,setIconS] = useState(()=>SUPA_KEY?'':load('ritual-icon',''));
   const [profile,setProfileS] = useState(()=>SUPA_KEY?{}:load('ritual-profile',{}));
-  const [db,setDb] = useState(()=>SUPA_KEY?EMPTY:{txns:load('txns',[]),appts:load('appts',[]),projects:load('projects',[]),goals:load('goals',[]),clients:load('clients',[]),docs:load('docs',[]),services:load('services',[]),recurring:load('recurring',[]),products:load('products',[]),shifts:load('shifts',[])});
+  const [db,setDb] = useState(()=>SUPA_KEY?EMPTY:{txns:load('txns',[]),appts:load('appts',[]),projects:load('projects',[]),goals:load('goals',[]),clients:load('clients',[]),docs:load('docs',[]),services:load('services',[]),recurring:load('recurring',[]),products:load('products',[]),shifts:load('shifts',[]),fx:load('fx',[])});
   const [session,setSession] = useState(SUPA_KEY&&sb?undefined:null);   // undefined = revisando sesión
   const [cloud,setCloud] = useState(SUPA_KEY?'cargando':'local');
   const [toast,setToast] = useState(null);
@@ -3228,6 +3381,11 @@ const App = () => {
   const [calTok,setCalTok] = useState('');
   const lastPush = useRef({});
   APP.logo = (profile&&profile.logo)||'';
+  APP.multi = !!(profile&&profile.multiCur);
+  APP.mainCur = APP.multi&&profile.mainCur ? profile.mainCur : 'MXN';
+  APP.workCur = APP.multi&&profile.workCur ? profile.workCur : APP.mainCur;
+  APP.accounts = APP.multi&&Array.isArray(profile.accounts) ? profile.accounts : [];
+  APP.rates = (APP.multi&&profile.rates)||{};
   APP.plan = plan; APP.biz = (profile&&profile.bizType)==='comercio' ? 'comercio' : 'servicios';
   APP.members = APP.biz!=='comercio' && (PLANS[plan]||PLANS.profesional).feat.includes('team') && profile && profile.teamMode ? members : [];
   // ── Comercio: ventas, existencias y sucursales ──
