@@ -3196,6 +3196,7 @@ const PageProducts = ({db,put,com}) => {
   const saveF = () => {
     if(!f.name.trim()||f.price===''||!(Number(f.price)>=0)||dup) return;
     const it={id:f.id||uid(),img:f.img||'',name:f.name.trim(),price:Number(f.price)||0,cost:Number(f.cost)||0,cat:f.cat.trim(),code:f.code.trim(),track:!!f.track,min:Number(f.min)||0,active:f.active!==false};
+    { const main=APP.mainCur||'MXN'; if(f.cur&&f.cur!==main) it.cur=f.cur; }
     put('products',f.id?prods.map(p=>p.id===it.id?it:p):[...prods,it]);
     if(it.track&&f.qty!==''){ const cur=stockOf(it), want=Number(f.qty)||0; if(want!==cur) com.stockAdd(it.id,Math.round((want-cur)*1000)/1000); }
     setF(null);
